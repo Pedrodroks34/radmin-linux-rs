@@ -40,6 +40,20 @@ pub enum Commands {
         )]
         server: Option<String>,
 
+        #[arg(
+            short,
+            long,
+            help = "Nome de usuário para autenticação"
+        )]
+        username: Option<String>,
+
+        #[arg(
+            short,
+            long,
+            help = "Senha para autenticação"
+        )]
+        password: Option<String>,
+
         #[arg(long, help = "Executar com dispositivo virtual em modo Mock")]
         mock: bool,
     },
@@ -168,7 +182,7 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
             Ok(())
         }
 
-        Commands::Connect { server, mock } => {
+        Commands::Connect { server, username, password, mock } => {
             let socket_path = resolve_socket_path();
             if let Ok(mut client) = IpcClient::connect(&socket_path).await {
                 println!("Conectando via daemon em execução...");
@@ -189,6 +203,15 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
             }
 
             let server_addr = server.unwrap_or_else(|| "45.162.230.182:17301".to_string());
+            let username = username.unwrap_or_else(|| {
+                eprintln!("✗ Erro: Nome de usuário é obrigatório. Use --username.");
+                std::process::exit(1);
+            });
+            let password = password.unwrap_or_else(|| {
+                eprintln!("✗ Erro: Senha é obrigatória. Use --password.");
+                std::process::exit(1);
+            });
+
             println!(
                 "Conectando ao servidor Radmin VPN em {} (modo standalone)...",
                 server_addr
@@ -198,7 +221,7 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
             println!("Estado: Conectando...");
 
             tokio::select! {
-                res = session.connect(&server_addr) => {
+                res = session.connect(&server_addr, username, password) => {
                     match res {
                         Ok(()) => {
                             println!("✓ Sessão estabelecida com sucesso!");
