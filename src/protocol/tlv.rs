@@ -5,7 +5,7 @@ use thiserror::Error;
 pub const TLV_HEADER_SIZE: usize = 8;
 pub const MAX_TLV_VALUE_SIZE: usize = 65527; // 65535 - TLV_HEADER_SIZE
 pub const MAX_TLV_MESSAGE_SIZE: usize = 65535; // Alinhado com MAX_PAYLOAD_SIZE do FrameParser
-pub const MAX_TLV_RECORDS_PER_MESSAGE: usize = 1024; // Prevenção de micro-record allocation bomb
+pub const MAX_TLV_RECORDS_PER_MESSAGE: usize = 1024; // Guard against micro-record allocation bomb
 pub const MAX_STRING_LEN: usize = 4096; // Teto defensivo para strings UTF-8
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -22,7 +22,7 @@ pub enum TlvType {
     Compound,   // 0x08 - COMPOUND
     Buffer,     // 0x09 - BINARY / BLOB (preserva nome existente)
     DateTime,   // 0x0A - DATETIME
-    StringUtf8, // 0x0B - STRING_UTF8 (sem terminação nula no wire)
+    StringUtf8, // 0x0B - STRING_UTF8 (no null terminator on the wire)
     Object,     // 0x0C - OBJECT
     List,       // 0x0D - LIST / ARRAY
     Map,        // 0x0E - MAP / CONTAINER
@@ -105,54 +105,54 @@ pub struct TlvRecord {
 
 #[derive(Debug, Clone, Error, PartialEq, Eq)]
 pub enum TlvError {
-    #[error("buffer insuficiente para cabeçalho TLV: necessário 8 bytes, disponível {0}")]
+    #[error("insufficient buffer for TLV header: need 8 bytes, available {0}")]
     IncompleteHeader(usize),
 
     #[error(
-        "buffer insuficiente para valor TLV: necessário {needed} bytes, disponível {available}"
+        "insufficient buffer for TLV value: need {needed} bytes, available {available}"
     )]
     IncompleteValue { needed: usize, available: usize },
 
-    #[error("tamanho inválido para tipo U32: esperado 4 bytes, encontrado {0}")]
+    #[error("invalid size for U32 type: expected 4 bytes, found {0}")]
     InvalidU32Length(usize),
 
-    #[error("tamanho inválido para tipo U64: esperado 8 bytes, encontrado {0}")]
+    #[error("invalid size for U64 type: expected 8 bytes, found {0}")]
     InvalidU64Length(usize),
 
-    #[error("tamanho inválido para tipo I32: esperado 4 bytes, encontrado {0}")]
+    #[error("invalid size for I32 type: expected 4 bytes, found {0}")]
     InvalidI32Length(usize),
 
-    #[error("tamanho inválido para tipo BOOL: esperado 1 ou 4 bytes, encontrado {0}")]
+    #[error("invalid size for BOOL type: expected 1 or 4 bytes, found {0}")]
     InvalidBoolLength(usize),
 
-    #[error("divergência entre valor lógico e representação binária do tipo BOOL")]
+    #[error("mismatch between logical value and binary representation of BOOL type")]
     BoolValueMismatch,
 
-    #[error("tamanho inválido para tipo FLOAT: esperado 4 bytes, encontrado {0}")]
+    #[error("invalid size for FLOAT type: expected 4 bytes, found {0}")]
     InvalidFloatLength(usize),
 
-    #[error("tamanho inválido para tipo DOUBLE: esperado 8 bytes, encontrado {0}")]
+    #[error("invalid size for DOUBLE type: expected 8 bytes, found {0}")]
     InvalidDoubleLength(usize),
 
-    #[error("string UTF-8 excede o limite máximo permitido ({max} bytes, encontrado {size})")]
+    #[error("UTF-8 string exceeds maximum allowed size ({max} bytes, found {size})")]
     StringTooLarge { size: usize, max: usize },
 
-    #[error("conteúdo de string inválido para UTF-8: {0}")]
+    #[error("invalid string content for UTF-8: {0}")]
     InvalidUtf8(#[from] std::str::Utf8Error),
 
-    #[error("tamanho TLV ({0} bytes) excede o limite máximo permitido")]
+    #[error("TLV size ({0} bytes) exceeds maximum allowed")]
     ValueTooLarge(usize),
 
-    #[error("mensagem TLV excede o tamanho máximo permitido ({max} bytes, encontrado {size})")]
+    #[error("TLV message exceeds maximum allowed size ({max} bytes, found {size})")]
     MessageTooLarge { size: usize, max: usize },
 
-    #[error("quantidade de registros TLV excede o limite permitido ({0})")]
+    #[error("number of TLV records exceeds allowed limit ({0})")]
     TooManyRecords(usize),
 
-    #[error("estouro aritmético no cálculo de tamanho da mensagem TLV")]
+    #[error("arithmetic overflow in TLV message size calculation")]
     SizeOverflow,
 
-    #[error("tipo incompatível para tag TLV: esperado {expected:?}, encontrado {actual}")]
+    #[error("incompatible type for TLV tag: expected {expected:?}, found {actual}")]
     TypeMismatch {
         expected: TlvType,
         actual: &'static str,
@@ -435,7 +435,7 @@ impl TlvRecord {
 
     pub fn to_bytes(&self) -> Vec<u8> {
         self.try_to_bytes()
-            .expect("falha ao serializar TlvRecord: restrições de formato ou tamanho violadas")
+            .expect("failed to serialize TlvRecord: format or size constraints violated")
     }
 
     pub fn parse(input: &[u8]) -> Result<(Self, usize), TlvError> {
@@ -575,7 +575,7 @@ impl TlvMessage {
 
     pub fn add(&mut self, record: TlvRecord) {
         self.try_add(record)
-            .expect("falha ao adicionar registro na mensagem TLV: limites de tamanho ou quantidade excedidos");
+            .expect("failed to add record to TLV message: size or count limits exceeded");
     }
 
     pub fn try_add_u32(&mut self, tag: TlvTag, val: u32) -> Result<(), TlvError> {
@@ -707,7 +707,7 @@ impl TlvMessage {
 
     pub fn to_bytes(&self) -> Vec<u8> {
         self.try_to_bytes()
-            .expect("falha ao serializar TlvMessage: mensagem excede limites permitidos")
+            .expect("failed to serialize TlvMessage: message exceeds allowed limits")
     }
 
     pub fn parse(mut input: &[u8]) -> Result<Self, TlvError> {
@@ -1031,7 +1031,7 @@ mod tests {
 
     #[test]
     fn test_unknown_tag_type_preserves_raw_bytes() {
-        let unknown_tag = TlvTag::new(0x7F, 99); // 0x7F não mapeado na taxonomia Famatech
+        let unknown_tag = TlvTag::new(0x7F, 99); // 0x7F unmapped in Famatech taxonomy
         assert_eq!(unknown_tag.tlv_type(), TlvType::Unknown(0x7F));
         let payload = vec![0xCA, 0xFE, 0xBA, 0xBE];
         let rec = TlvRecord::new_raw(unknown_tag, payload.clone());
@@ -1056,7 +1056,7 @@ mod tests {
 
         let inner_payload = &raw_bytes[4..4 + frame_len];
         let tlv_msg =
-            TlvMessage::parse(inner_payload).expect("TLV parse de pacote #686 deve ter sucesso");
+            TlvMessage::parse(inner_payload).expect("TLV parse of packet #686 must succeed");
 
         assert_eq!(tlv_msg.records.len(), 3);
 
@@ -1066,7 +1066,7 @@ mod tests {
 
         let rsa_pub = tlv_msg
             .get_buffer(TlvTag::TAG_RSA_PUBLIC_KEY)
-            .expect("campo RSA deve existir");
+            .expect("RSA field must exist");
         assert_eq!(rsa_pub.len(), 256);
         assert_eq!(&rsa_pub[0..4], &[0x70, 0x5f, 0x46, 0x1c]);
         assert_eq!(&rsa_pub[252..256], &[0xcc, 0x7a, 0xdd, 0x65]);
@@ -1087,7 +1087,7 @@ mod tests {
             &[0x00, 0x00, 0x00, 0x04, 0x01, 0x00, 0x01, 0xdf, 0x00, 0x00, 0x00, 0x02]
         );
 
-        let msg = TlvMessage::parse(tlv_payload).expect("parsing do payload TLV do pacote #5487");
+        let msg = TlvMessage::parse(tlv_payload).expect("parsing of packet #5487 TLV payload");
         assert_eq!(msg.records.len(), 1);
 
         assert_eq!(msg.get_u32(TlvTag(0x010001df)), Some(2));
@@ -1166,7 +1166,7 @@ mod tests {
     #[test]
     fn test_security_invalid_utf8_rejected() {
         let bad_utf8 = [
-            0x00, 0x00, 0x00, 0x02, 0x0B, 0x00, 0x00, 0x01, 0xC3, 0x28, // Sequência truncada
+            0x00, 0x00, 0x00, 0x02, 0x0B, 0x00, 0x00, 0x01, 0xC3, 0x28, // Truncated sequence
         ];
         assert!(matches!(
             TlvRecord::parse(&bad_utf8),
@@ -1293,7 +1293,7 @@ mod tests {
             TlvTag::new(0x09, 1),
             vec![0xAA; 32000],
         ))
-        .expect("registro 1 deve ser aceito");
+        .expect("record 1 must be accepted");
         assert_eq!(msg.encoded_len(), 32008);
         assert_eq!(msg.records.len(), 1);
 
@@ -1301,7 +1301,7 @@ mod tests {
             TlvTag::new(0x09, 2),
             vec![0xBB; 32000],
         ))
-        .expect("registro 2 deve ser aceito");
+        .expect("record 2 must be accepted");
         assert_eq!(msg.encoded_len(), 64016);
         assert_eq!(msg.records.len(), 2);
 
@@ -1310,7 +1310,7 @@ mod tests {
                 TlvTag::new(0x09, 3),
                 vec![0xCC; 2000],
             ))
-            .expect_err("adição acima de 65.535 bytes deve ser rejeitada");
+            .expect_err("addition above 65,535 bytes must be rejected");
 
         assert_eq!(
             err,
@@ -1325,12 +1325,12 @@ mod tests {
 
         let serialized = msg
             .try_to_bytes()
-            .expect("mensagem válida deve serializar com sucesso");
+            .expect("valid message must serialize successfully");
         assert_eq!(serialized.len(), 64016);
     }
 
     #[test]
-    #[should_panic(expected = "limites de tamanho ou quantidade excedidos")]
+    #[should_panic(expected = "size or count limits exceeded")]
     fn test_security_legacy_add_panics_on_size_limit_overflow() {
         let mut msg = TlvMessage::new();
         msg.add_buffer(TlvTag::new(0x09, 1), vec![0xAA; 60000]);
@@ -1338,7 +1338,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "limites de tamanho ou quantidade excedidos")]
+    #[should_panic(expected = "size or count limits exceeded")]
     fn test_security_legacy_add_panics_on_record_count_overflow() {
         let mut msg = TlvMessage::new();
         for i in 0..1024 {
@@ -1453,7 +1453,7 @@ mod tests {
             },
         };
         assert!(valid_non_can_1.validate().is_ok());
-        let bytes1 = valid_non_can_1.try_to_bytes().expect("deve serializar");
+        let bytes1 = valid_non_can_1.try_to_bytes().expect("must serialize");
         assert_eq!(bytes1[8], 0x42);
         let (parsed1, c1) = TlvRecord::parse(&bytes1).expect("parse");
         assert_eq!(c1, 9);
@@ -1468,7 +1468,7 @@ mod tests {
             },
         };
         assert!(valid_non_can_4.validate().is_ok());
-        let bytes4 = valid_non_can_4.try_to_bytes().expect("deve serializar");
+        let bytes4 = valid_non_can_4.try_to_bytes().expect("must serialize");
         assert_eq!(&bytes4[8..12], &[0x00, 0x00, 0x00, 0xFF]);
         let (parsed4, c4) = TlvRecord::parse(&bytes4).expect("parse");
         assert_eq!(c4, 12);
@@ -1484,7 +1484,7 @@ mod tests {
         msg.add_buffer(TlvTag::TAG_RSA_PUBLIC_KEY, vec![0xDD; 64]);
 
         let legacy_bytes = msg.to_bytes();
-        let safe_bytes = msg.try_to_bytes().expect("try_to_bytes deve ter sucesso");
+        let safe_bytes = msg.try_to_bytes().expect("try_to_bytes must succeed");
         assert_eq!(legacy_bytes, safe_bytes);
 
         let parsed = TlvMessage::parse(&legacy_bytes).expect("parse");
@@ -1504,7 +1504,7 @@ mod tests {
         msg.add_u64(tag, 1002);
         msg.add_u64(tag, 1003);
 
-        assert_eq!(msg.get_u64(tag), Some(1001)); // get() retorna o primeiro
+        assert_eq!(msg.get_u64(tag), Some(1001)); // get() returns the first
         let all = msg.get_all(tag);
         assert_eq!(all.len(), 3);
         assert_eq!(all[0].as_u64(), Some(1001));
@@ -1581,12 +1581,12 @@ mod tests {
         for rec in valid_records {
             assert!(
                 rec.validate().is_ok(),
-                "validação falhou para {:?}",
+                "validation failed for {:?}",
                 rec.tag
             );
             assert!(
                 rec.try_to_bytes().is_ok(),
-                "serialização falhou para {:?}",
+                "serialization failed for {:?}",
                 rec.tag
             );
             assert!(msg.try_add(rec).is_ok(), "try_add falhou para a mensagem");
@@ -1749,7 +1749,7 @@ mod tests {
 
         let mut msg = TlvMessage::new();
         assert_eq!(msg.try_add(mismatched.clone()), Err(expected_err.clone()));
-        assert!(msg.records.is_empty(), "nenhum registro deve ser inserido");
+        assert!(msg.records.is_empty(), "no record must be inserted");
 
         msg.records.push(mismatched);
         assert_eq!(msg.try_to_bytes(), Err(expected_err));

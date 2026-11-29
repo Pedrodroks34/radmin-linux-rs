@@ -14,13 +14,13 @@ type IfReq = libc::ifreq;
 
 #[derive(Debug, Error)]
 pub enum TapError {
-    #[error("permissão insuficiente para criar/acessar a interface TAP: requer sudo ou a capability CAP_NET_ADMIN (detalhes: {0})")]
+    #[error("insufficient permission to create/access the TAP interface: requires sudo or CAP_NET_ADMIN capability (details: {0})")]
     PermissionDenied(String),
-    #[error("arquivo do dispositivo /dev/net/tun não encontrado no sistema: {0}")]
+    #[error("device file /dev/net/tun not found on the system: {0}")]
     DeviceNotFound(String),
-    #[error("falha na chamada ioctl TUNSETIFF: {0}")]
+    #[error("TUNSETIFF ioctl call failed: {0}")]
     IoctlFailed(String),
-    #[error("erro de E/S no dispositivo TAP: {0}")]
+    #[error("TAP device I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("canal de TAP mock desconectado")]
     MockDisconnected,
@@ -74,7 +74,7 @@ impl LinuxTap {
                 .into_owned()
         };
 
-        info!("Interface TAP Linux criada com sucesso: {}", assigned_name);
+        info!("Linux TAP interface created successfully: {}", assigned_name);
 
         let async_fd = unsafe { AsyncFd::register(file) }
             .map_err(|e| TapError::Io(std::io::Error::other(e.to_string())))?;
@@ -260,7 +260,7 @@ mod abi_tests {
     #[tokio::test]
     #[ignore = "requer /dev/net/tun e CAP_NET_ADMIN"]
     async fn open_tap_device_with_privileges() {
-        let tap = LinuxTap::open("radtst0").expect("TAP deve abrir com privilégios");
+        let tap = LinuxTap::open("radtst0").expect("TAP must open with privileges");
         assert_eq!(tap.name(), "radtst0");
     }
 }

@@ -61,19 +61,19 @@ impl TransportPacket {
 
 #[derive(Debug, thiserror::Error)]
 pub enum TransportError {
-    #[error("erro de framing: {0}")]
+    #[error("framing error: {0}")]
     Framing(#[from] crate::protocol::framing::FramingError),
-    #[error("erro de criptografia: {0}")]
+    #[error("cryptography error: {0}")]
     Crypto(#[from] crate::crypto::CryptoError),
-    #[error("erro de I/O: {0}")]
+    #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
-    #[error("conexão fechada")]
+    #[error("connection closed")]
     ConnectionClosed,
-    #[error("buffer overflow: tamanho excede o limite")]
+    #[error("buffer overflow: size exceeds limit")]
     BufferOverflow,
-    #[error("timeout ao aguardar operação")]
+    #[error("timeout waiting for operation")]
     Timeout,
-    #[error("criptografia não habilitada neste canal")]
+    #[error("cryptography not enabled on this channel")]
     EncryptionNotEnabled,
 }
 
@@ -122,19 +122,19 @@ impl TcpChannel {
             attempts += 1;
             match Self::connect(addr, config.clone()).await {
                 Ok(channel) => {
-                    info!("Conectado a {} após {} tentativa(s)", addr, attempts);
+                    info!("Connected to {} after {} attempt(s)", addr, attempts);
                     return Ok(channel);
                 }
                 Err(e) => {
                     if attempts >= max_retries {
                         error!(
-                            "Falha ao conectar a {} após {} tentativas: {}",
+                            "Failed to connect to {} after {} attempts: {}",
                             addr, attempts, e
                         );
                         return Err(e);
                     }
                     warn!(
-                        "Tentativa {}/{} de conexão a {} falhou ({}); aguardando {:?}",
+                        "Attempt {}/{} to connect to {} failed ({}); waiting {:?}",
                         attempts, max_retries, addr, e, backoff
                     );
                     tokio::time::sleep(backoff).await;
@@ -210,12 +210,12 @@ impl TcpChannel {
                         }
                     }
                     Err(e) => {
-                        warn!("Erro de framing: {}", e);
+                        warn!("Framing error: {}", e);
                         break;
                     }
                 },
                 Err(e) => {
-                    debug!("Erro de leitura no socket: {}", e);
+                    debug!("Socket read error: {}", e);
                     break;
                 }
             }

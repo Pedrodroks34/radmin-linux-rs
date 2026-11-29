@@ -4,13 +4,13 @@ use tracing::{debug, info};
 
 #[derive(Debug, Error)]
 pub enum NetlinkError {
-    #[error("permissão insuficiente (CAP_NET_ADMIN ou sudo requerido): {0}")]
+    #[error("insufficient permission (CAP_NET_ADMIN or sudo required): {0}")]
     PermissionDenied(String),
-    #[error("interface de rede '{0}' não encontrada")]
+    #[error("network interface '{0}' not found")]
     InterfaceNotFound(String),
-    #[error("falha na chamada de configuração da interface: {0}")]
+    #[error("interface configuration call failed: {0}")]
     IoctlFailed(String),
-    #[error("erro de E/S na configuração da rede: {0}")]
+    #[error("network configuration I/O error: {0}")]
     Io(#[from] std::io::Error),
 }
 
@@ -100,7 +100,7 @@ impl InterfaceConfigurator {
         }
 
         info!(
-            "Interface '{}' configurada com IP {} e máscara {}",
+            "Interface '{}' configured with IP {} and mask {}",
             ifname, ip, netmask
         );
         Ok(())
@@ -141,7 +141,7 @@ impl InterfaceConfigurator {
             )));
         }
 
-        debug!("MTU da interface '{}' configurado para {}", ifname, mtu);
+        debug!("Interface '{}' MTU set to {}", ifname, mtu);
         Ok(())
     }
 
@@ -189,7 +189,7 @@ impl InterfaceConfigurator {
             )));
         }
 
-        info!("Interface '{}' ativada (IFF_UP | IFF_RUNNING)", ifname);
+        info!("Interface '{}' activated (IFF_UP | IFF_RUNNING)", ifname);
         Ok(())
     }
 
@@ -235,7 +235,7 @@ impl InterfaceConfigurator {
         }
 
         info!(
-            "Endereço MAC da interface '{}' configurado para {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
+            "Interface '{}' MAC address set to {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
             ifname, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]
         );
         Ok(())
@@ -248,7 +248,7 @@ impl InterfaceConfigurator {
         let bytes = ifname.as_bytes();
         if bytes.len() >= libc::IFNAMSIZ {
             return Err(NetlinkError::IoctlFailed(format!(
-                "Nome da interface '{}' excede o limite IFNAMSIZ",
+                "Interface name '{}' exceeds IFNAMSIZ limit",
                 ifname
             )));
         }
@@ -275,7 +275,7 @@ mod tests {
         assert!(res.is_err());
         match res.unwrap_err() {
             NetlinkError::PermissionDenied(_) | NetlinkError::InterfaceNotFound(_) => {}
-            other => panic!("Tipo de erro inesperado: {:?}", other),
+            other => panic!("Unexpected error type: {:?}", other),
         }
     }
 

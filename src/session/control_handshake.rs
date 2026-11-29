@@ -13,11 +13,11 @@ pub const RADMIN_SRP1536_MODULUS_LEN: usize = 192;
 
 pub const RADMIN_SRP_GENERATOR: u8 = 5;
 
-/// Chave criptográfica k = SHA-1(N ‖ PAD192(g)) conforme especificação SRP-6a do binário oficial.
-/// Substitui o valor estático k=3 por um valor derivado dinamicamente do módulo N e gerador g.
+/// Cryptographic key k = SHA-1(N || PAD192(g)) per the SRP-6a specification of the official binary.
+/// Replaces the static k=3 value with one derived dynamically from modulus N and generator g.
 pub fn srp_k() -> Result<BigNum, ControlHandshakeError> {
     let n_bytes = BigNum::from_hex_str(RADMIN_SRP1536_PRIME_HEX)
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao carregar N: {e}")))?;
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to load N: {e}")))?;
     let g_bytes = [RADMIN_SRP_GENERATOR];
     let mut pad_g = vec![0u8; RADMIN_SRP1536_MODULUS_LEN - g_bytes.len()];
     pad_g.extend_from_slice(&g_bytes);
@@ -26,7 +26,7 @@ pub fn srp_k() -> Result<BigNum, ControlHandshakeError> {
     input.extend_from_slice(&pad_g);
     let k_hash = sha1(&input);
     BigNum::from_slice(&k_hash)
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao criar k: {e}")))
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to create k: {e}")))
 }
 
 pub const RADMIN_SRP_DIGEST_LEN: usize = 20;
@@ -59,41 +59,41 @@ a20f3dad37af019518f45b6dde76b2bfdfb140f379cc15383b304b7975b90796\
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ControlHandshakeError {
-    #[error("versão de protocolo incompatível: esperado {expected}, recebido {got}")]
+    #[error("incompatible protocol version: expected {expected}, received {got}")]
     InvalidProtocolVersion { expected: u32, got: u32 },
 
-    #[error("tamanho do payload do item TLV excede o limite de 27 bits (0x07FFFFFF): {0}")]
+    #[error("TLV item payload size exceeds the 27-bit limit (0x07FFFFFF): {0}")]
     PayloadTooLarge(usize),
 
-    #[error("buffer truncado ou insuficiente para decodificar item TLV no offset {0}")]
+    #[error("truncated or insufficient buffer to decode TLV item at offset {0}")]
     TruncatedItemBuffer(usize),
 
-    #[error("passo inesperado no handshake de controle: esperado {expected}, recebido {got}")]
+    #[error("unexpected step in control handshake: expected {expected}, received {got}")]
     UnexpectedStep { expected: u32, got: u32 },
 
-    #[error("tag obrigatória ausente no frame de controle: {tag:#010x}")]
+    #[error("required tag missing in control frame: {tag:#010x}")]
     MissingRequiredTag { tag: u32 },
 
-    #[error("comprimento de tag inválido para {tag:#010x}: esperado {expected}, recebido {got}")]
+    #[error("invalid tag length for {tag:#010x}: expected {expected}, received {got}")]
     InvalidTagLength {
         tag: u32,
         expected: usize,
         got: usize,
     },
 
-    #[error("parâmetros de grupo SRP incompatíveis (módulo N ou gerador g inválidos)")]
+    #[error("incompatible SRP group parameters (invalid modulus N or generator g)")]
     InvalidGroupParameters,
 
-    #[error("chave efêmera pública do par é inválida (A mod N == 0 ou B mod N == 0)")]
+    #[error("peer public ephemeral key is invalid (A mod N == 0 or B mod N == 0)")]
     InvalidPublicEphemeral,
 
-    #[error("falha na verificação da prova criptográfica SRP (M1 ou M2 incorreto)")]
+    #[error("SRP cryptographic proof verification failed (incorrect M1 or M2)")]
     ProofVerificationFailed,
 
-    #[error("operação inválida no estado atual do handshake: {0}")]
+    #[error("invalid operation in current handshake state: {0}")]
     InvalidState(String),
 
-    #[error("falha no cálculo criptográfico com OpenSSL BigNum: {0}")]
+    #[error("cryptographic calculation failed with OpenSSL BigNum: {0}")]
     CryptoError(String),
 }
 
@@ -264,18 +264,18 @@ impl SecretBigNum {
     pub fn new() -> Result<Self, ControlHandshakeError> {
         BigNum::new()
             .map(SecretBigNum)
-            .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao criar BN: {e}")))
+            .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to create BN: {e}")))
     }
 
     pub fn from_slice(slice: &[u8]) -> Result<Self, ControlHandshakeError> {
         BigNum::from_slice(slice)
             .map(SecretBigNum)
-            .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao carregar BN: {e}")))
+            .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to load BN: {e}")))
     }
 
     pub fn from_u32(val: u32) -> Result<Self, ControlHandshakeError> {
         BigNum::from_u32(val).map(SecretBigNum).map_err(|e| {
-            ControlHandshakeError::CryptoError(format!("falha ao criar BN de u32: {e}"))
+            ControlHandshakeError::CryptoError(format!("failed to create BN from u32: {e}"))
         })
     }
 
@@ -286,7 +286,7 @@ impl SecretBigNum {
 
 pub fn get_srp_prime_n() -> Result<BigNum, ControlHandshakeError> {
     BigNum::from_hex_str(RADMIN_SRP1536_PRIME_HEX)
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao carregar primo N: {e}")))
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to load prime N: {e}")))
 }
 
 pub fn compute_srp_x(
@@ -320,18 +320,18 @@ pub fn pad_bignum_bytes(bytes: &[u8], target_len: usize) -> Vec<u8> {
 
 pub fn random_srp_exponent(prime_n: &BigNum) -> Result<SecretBigNum, ControlHandshakeError> {
     let one = BigNum::from_u32(1)
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao criar BN 1: {e}")))?;
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to create BN 1: {e}")))?;
     let mut n_minus_1 = BigNum::new().map_err(|e| {
-        ControlHandshakeError::CryptoError(format!("falha ao criar BN n_minus_1: {e}"))
+        ControlHandshakeError::CryptoError(format!("failed to create BN n_minus_1: {e}"))
     })?;
     n_minus_1
         .checked_sub(prime_n, &one)
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao calcular N - 1: {e}")))?;
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to compute N - 1: {e}")))?;
 
     for _ in 0..128 {
         let mut buf = Zeroizing::new([0u8; RADMIN_SRP1536_MODULUS_LEN]);
         rand_bytes(&mut *buf).map_err(|e| {
-            ControlHandshakeError::CryptoError(format!("falha no CSPRNG ao gerar expoente: {e}"))
+            ControlHandshakeError::CryptoError(format!("CSPRNG failed while generating exponent: {e}"))
         })?;
 
         let candidate = SecretBigNum::from_slice(&*buf)?;
@@ -342,7 +342,7 @@ pub fn random_srp_exponent(prime_n: &BigNum) -> Result<SecretBigNum, ControlHand
     }
 
     Err(ControlHandshakeError::CryptoError(
-        "limite de tentativas excedido ao gerar expoente SRP".to_string(),
+        "attempt limit exceeded while generating SRP exponent".to_string(),
     ))
 }
 
@@ -354,31 +354,31 @@ pub fn validate_srp_public_value(
         warn!(
             got_len = bytes.len(),
             expected_len = RADMIN_SRP1536_MODULUS_LEN,
-            "validate_srp_public_value: tamanho inválido para chave pública SRP"
+            "validate_srp_public_value: invalid length for SRP public key"
         );
         return Err(ControlHandshakeError::InvalidPublicEphemeral);
     }
 
     let val = BigNum::from_slice(bytes).map_err(|e| {
-        ControlHandshakeError::CryptoError(format!("falha ao carregar BigNum público: {e}"))
+        ControlHandshakeError::CryptoError(format!("failed to load public BigNum: {e}"))
     })?;
 
     if val.num_bits() == 0 {
-        warn!("validate_srp_public_value: valor público é zero");
+        warn!("validate_srp_public_value: public value is zero");
         return Err(ControlHandshakeError::InvalidPublicEphemeral);
     }
 
     if &val >= prime_n {
-        warn!("validate_srp_public_value: valor público fora do domínio (val >= N)");
+        warn!("validate_srp_public_value: public value out of domain (val >= N)");
         return Err(ControlHandshakeError::InvalidPublicEphemeral);
     }
 
     let mut ctx = BigNumContext::new()
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em BN ctx: {e}")))?;
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("BN ctx failed: {e}")))?;
     let mut rem = BigNum::new()
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em BN rem: {e}")))?;
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("BN rem failed: {e}")))?;
     rem.nnmod(&val, prime_n, &mut ctx)
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao calcular nnmod: {e}")))?;
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to compute nnmod: {e}")))?;
     if rem.num_bits() == 0 {
         warn!("validate_srp_public_value: val mod N == 0");
         return Err(ControlHandshakeError::InvalidPublicEphemeral);
@@ -400,7 +400,7 @@ pub fn compute_srp_u(
     let digest = sha1(&buf);
 
     let bn = BigNum::from_slice(&digest)
-        .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em BN para u: {e}")))?;
+        .map_err(|e| ControlHandshakeError::CryptoError(format!("BN for u failed: {e}")))?;
     Ok((bn, digest))
 }
 
@@ -652,7 +652,7 @@ impl ControlClientNegotiator {
             ControlClientState::Established { session_key, .. } => session_key,
             _ => {
                 return Err(ControlHandshakeError::InvalidState(
-                    "tentativa de obter cipher state antes do handshake concluído".into(),
+                    "attempt to obtain cipher state before handshake completion".into(),
                 ))
             }
         };
@@ -678,7 +678,7 @@ impl ControlClientNegotiator {
     ) -> Result<ControlStepOutput, ControlHandshakeError> {
         match std::mem::replace(
             &mut self.state,
-            ControlClientState::Failed("transição interrompida".into()),
+            ControlClientState::Failed("transition interrupted".into()),
         ) {
             ControlClientState::State0Initial => {
                 if in_buf.is_some() {
@@ -686,7 +686,7 @@ impl ControlClientNegotiator {
                         "State0Initial requer entrada vazia (None)".into(),
                     );
                     return Err(ControlHandshakeError::InvalidState(
-                        "entrada fornecida no Estado 0 inicial".into(),
+                        "input provided in initial State 0".into(),
                     ));
                 }
 
@@ -713,7 +713,7 @@ impl ControlClientNegotiator {
 
             ControlClientState::State2WaitingServerParams => {
                 let data = in_buf.ok_or_else(|| {
-                    ControlHandshakeError::InvalidState("State2 requer dados do servidor".into())
+                    ControlHandshakeError::InvalidState("State2 requires server data".into())
                 })?;
 
                 let items = decode_items(data)?;
@@ -753,18 +753,18 @@ impl ControlClientNegotiator {
                     warn!(
                         got_len = n_bytes.len(),
                         expected_len = RADMIN_SRP1536_MODULUS_LEN,
-                        "ControlClient: comprimento do módulo N inválido (esperado exatamente 192 bytes)"
+                        "ControlClient: invalid modulus N length (expected exactly 192 bytes)"
                     );
                     return Err(ControlHandshakeError::InvalidGroupParameters);
                 }
 
                 let expected_n = get_srp_prime_n()?;
                 let received_n = BigNum::from_slice(n_bytes).map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("módulo N inválido: {e}"))
+                    ControlHandshakeError::CryptoError(format!("invalid modulus N: {e}"))
                 })?;
 
                 if received_n != expected_n {
-                    warn!("ControlClient: módulo N recebido diverge do hardcoded oficial");
+                    warn!("ControlClient: received modulus N diverges from the official hardcoded value");
                     return Err(ControlHandshakeError::InvalidGroupParameters);
                 }
 
@@ -772,7 +772,7 @@ impl ControlClientNegotiator {
                     warn!(
                         got = ?g_bytes,
                         expected = RADMIN_SRP_GENERATOR,
-                        "ControlClient: gerador g diverge do oficial (deve ter 1 byte e valor 5)"
+                        "ControlClient: generator g diverges from official (must be 1 byte with value 5)"
                     );
                     return Err(ControlHandshakeError::InvalidGroupParameters);
                 }
@@ -780,22 +780,22 @@ impl ControlClientNegotiator {
                 let x = compute_srp_x(&self.username, &self.password, &salt)?;
 
                 let mut ctx = BigNumContext::new().map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha ao criar BN Context: {e}"))
+                    ControlHandshakeError::CryptoError(format!("failed to create BN Context: {e}"))
                 })?;
 
                 let a_secret = random_srp_exponent(&expected_n)?;
 
                 let g_bn = BigNum::from_u32(RADMIN_SRP_GENERATOR as u32).map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em BN g: {e}"))
+                    ControlHandshakeError::CryptoError(format!("BN g failed: {e}"))
                 })?;
 
                 let mut a_public = BigNum::new().map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em BN A: {e}"))
+                    ControlHandshakeError::CryptoError(format!("BN A failed: {e}"))
                 })?;
                 a_public
                     .mod_exp(&g_bn, &a_secret, &expected_n, &mut ctx)
                     .map_err(|e| {
-                        ControlHandshakeError::CryptoError(format!("falha em mod_exp A: {e}"))
+                        ControlHandshakeError::CryptoError(format!("mod_exp A failed: {e}"))
                     })?;
 
                 let a_public_vec = pad_bignum_bytes(&a_public.to_vec(), RADMIN_SRP1536_MODULUS_LEN);
@@ -829,7 +829,7 @@ impl ControlClientNegotiator {
             } => {
                 let data = in_buf.ok_or_else(|| {
                     ControlHandshakeError::InvalidState(
-                        "State4 requer dados de efêmera do servidor".into(),
+                        "State4 requires server ephemeral data".into(),
                     )
                 })?;
 
@@ -865,7 +865,7 @@ impl ControlClientNegotiator {
 
                 let prime_n = get_srp_prime_n()?;
                 let mut ctx = BigNumContext::new().map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em BN ctx: {e}"))
+                    ControlHandshakeError::CryptoError(format!("BN ctx failed: {e}"))
                 })?;
 
                 let b_public = validate_srp_public_value(b_bytes, &prime_n)?;
@@ -873,24 +873,24 @@ impl ControlClientNegotiator {
                 let (u_bn, _u_bytes) = compute_srp_u(&a_public_bytes, b_bytes)?;
 
                 let g_bn = BigNum::from_u32(RADMIN_SRP_GENERATOR as u32).map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em BN g: {e}"))
+                    ControlHandshakeError::CryptoError(format!("BN g failed: {e}"))
                 })?;
                 let mut v = SecretBigNum::new()?;
                 v.mod_exp(&g_bn, &x_secret, &prime_n, &mut ctx)
                     .map_err(|e| {
-                        ControlHandshakeError::CryptoError(format!("falha em mod_exp v: {e}"))
+                        ControlHandshakeError::CryptoError(format!("mod_exp v failed: {e}"))
                     })?;
 
                 let k_bn = srp_k()?;
                 let mut kv = SecretBigNum::new()?;
                 kv.mod_mul(&k_bn, &v, &prime_n, &mut ctx).map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em mod_mul kv: {e}"))
+                    ControlHandshakeError::CryptoError(format!("mod_mul kv failed: {e}"))
                 })?;
 
                 let mut base = SecretBigNum::new()?;
                 base.mod_sub(&b_public, &kv, &prime_n, &mut ctx)
                     .map_err(|e| {
-                        ControlHandshakeError::CryptoError(format!("falha em mod_sub base: {e}"))
+                        ControlHandshakeError::CryptoError(format!("mod_sub base failed: {e}"))
                     })?;
                 if base.num_bits() == 0 {
                     warn!("ControlClient: base (B - k*v) mod N == 0 (abortando handshake)");
@@ -899,17 +899,17 @@ impl ControlClientNegotiator {
 
                 let mut ux = SecretBigNum::new()?;
                 ux.checked_mul(&u_bn, &x_secret, &mut ctx).map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em mul: {e}"))
+                    ControlHandshakeError::CryptoError(format!("mul failed: {e}"))
                 })?;
 
                 let mut exp = SecretBigNum::new()?;
                 exp.checked_add(&a_secret, &ux).map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em add: {e}"))
+                    ControlHandshakeError::CryptoError(format!("add failed: {e}"))
                 })?;
 
                 let mut s = SecretBigNum::new()?;
                 s.mod_exp(&base, &exp, &prime_n, &mut ctx).map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em mod_exp S: {e}"))
+                    ControlHandshakeError::CryptoError(format!("mod_exp S failed: {e}"))
                 })?;
 
                 let s_bytes =
@@ -955,7 +955,7 @@ impl ControlClientNegotiator {
             } => {
                 let data = in_buf.ok_or_else(|| {
                     ControlHandshakeError::InvalidState(
-                        "State6 requer prova do servidor (M2)".into(),
+                        "State6 requires server proof (M2)".into(),
                     )
                 })?;
 
@@ -995,7 +995,7 @@ impl ControlClientNegotiator {
 
                 let m2_expected = compute_srp_m2(&a_public_bytes, &m1_proof, &k_full);
                 if m2_received != m2_expected {
-                    warn!("ControlClient: prova M2 do servidor inválida!");
+                    warn!("ControlClient: invalid server M2 proof!");
                     return Err(ControlHandshakeError::ProofVerificationFailed);
                 }
 
@@ -1015,7 +1015,7 @@ impl ControlClientNegotiator {
             }
 
             ControlClientState::Established { .. } => Err(ControlHandshakeError::InvalidState(
-                "handshake já se encontra estabelecido".into(),
+                "handshake is already established".into(),
             )),
 
             ControlClientState::Failed(reason) => Err(ControlHandshakeError::InvalidState(
@@ -1159,7 +1159,7 @@ impl ControlServerSession {
     pub fn new(username: String, password: String) -> Result<Self, ControlHandshakeError> {
         let mut salt = Zeroizing::new([0u8; 16]);
         rand_bytes(&mut *salt)
-            .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao gerar salt: {e}")))?;
+            .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to generate salt: {e}")))?;
 
         Ok(Self {
             username,
@@ -1208,7 +1208,7 @@ impl ControlServerSession {
             ControlServerState::Established { session_key, .. } => session_key,
             _ => {
                 return Err(ControlHandshakeError::InvalidState(
-                    "tentativa de obter cipher state antes do handshake concluído".into(),
+                    "attempt to obtain cipher state before handshake completion".into(),
                 ))
             }
         };
@@ -1232,7 +1232,7 @@ impl ControlServerSession {
     fn step_inner(&mut self, in_buf: &[u8]) -> Result<ControlStepOutput, ControlHandshakeError> {
         match std::mem::replace(
             &mut self.state,
-            ControlServerState::Failed("transição interrompida".into()),
+            ControlServerState::Failed("transition interrupted".into()),
         ) {
             ControlServerState::State1WaitingClientIdentity => {
                 let items = decode_items(in_buf)?;
@@ -1266,24 +1266,24 @@ impl ControlServerSession {
                     warn!(
                         got = %received_user,
                         expected = %self.username,
-                        "ControlServer: usuário incorreto"
+                        "ControlServer: incorrect user"
                     );
                     return Err(ControlHandshakeError::ProofVerificationFailed);
                 }
 
                 let prime_n = get_srp_prime_n()?;
                 let mut ctx = BigNumContext::new().map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em BN ctx: {e}"))
+                    ControlHandshakeError::CryptoError(format!("BN ctx failed: {e}"))
                 })?;
 
                 let x = compute_srp_x(&self.username, &self.password, &self.salt)?;
                 let g_bn = BigNum::from_u32(RADMIN_SRP_GENERATOR as u32).map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em BN g: {e}"))
+                    ControlHandshakeError::CryptoError(format!("BN g failed: {e}"))
                 })?;
 
                 let mut v = SecretBigNum::new()?;
                 v.mod_exp(&g_bn, &x, &prime_n, &mut ctx)
-                    .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em v: {e}")))?;
+                    .map_err(|e| ControlHandshakeError::CryptoError(format!("v failed: {e}")))?;
 
                 let item_step2 = encode_item(TAG_STEP, &2u32.to_le_bytes())?;
                 let item_salt = encode_item(TAG_SALT, &self.salt)?;
@@ -1304,18 +1304,18 @@ impl ControlServerSession {
                 let k_bn = srp_k()?;
                 let mut kv = SecretBigNum::new()?;
                 kv.mod_mul(&k_bn, &v, &prime_n, &mut ctx)
-                    .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em kv: {e}")))?;
+                    .map_err(|e| ControlHandshakeError::CryptoError(format!("kv failed: {e}")))?;
 
                 let mut gb = SecretBigNum::new()?;
                 gb.mod_exp(&g_bn, &b_secret, &prime_n, &mut ctx)
-                    .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em gb: {e}")))?;
+                    .map_err(|e| ControlHandshakeError::CryptoError(format!("gb failed: {e}")))?;
 
                 let mut b_public = BigNum::new().map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em BN B: {e}"))
+                    ControlHandshakeError::CryptoError(format!("BN B failed: {e}"))
                 })?;
                 b_public
                     .mod_add(&kv, &gb, &prime_n, &mut ctx)
-                    .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em B: {e}")))?;
+                    .map_err(|e| ControlHandshakeError::CryptoError(format!("B failed: {e}")))?;
 
                 let b_public_vec = pad_bignum_bytes(&b_public.to_vec(), RADMIN_SRP1536_MODULUS_LEN);
 
@@ -1372,7 +1372,7 @@ impl ControlServerSession {
 
                 let prime_n = get_srp_prime_n()?;
                 let mut ctx = BigNumContext::new().map_err(|e| {
-                    ControlHandshakeError::CryptoError(format!("falha em BN ctx: {e}"))
+                    ControlHandshakeError::CryptoError(format!("BN ctx failed: {e}"))
                 })?;
 
                 let a_public = validate_srp_public_value(a_bytes, &prime_n)?;
@@ -1381,12 +1381,12 @@ impl ControlServerSession {
 
                 let mut vu = SecretBigNum::new()?;
                 vu.mod_exp(&verifier, &u_bn, &prime_n, &mut ctx)
-                    .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em vu: {e}")))?;
+                    .map_err(|e| ControlHandshakeError::CryptoError(format!("vu failed: {e}")))?;
 
                 let mut avu = SecretBigNum::new()?;
                 avu.mod_mul(&a_public, &vu, &prime_n, &mut ctx)
                     .map_err(|e| {
-                        ControlHandshakeError::CryptoError(format!("falha em avu: {e}"))
+                        ControlHandshakeError::CryptoError(format!("avu failed: {e}"))
                     })?;
                 if avu.num_bits() == 0 {
                     warn!("ControlServer: (A * v^u) mod N == 0 (abortando handshake)");
@@ -1395,7 +1395,7 @@ impl ControlServerSession {
 
                 let mut s = SecretBigNum::new()?;
                 s.mod_exp(&avu, &b_secret, &prime_n, &mut ctx)
-                    .map_err(|e| ControlHandshakeError::CryptoError(format!("falha em S: {e}")))?;
+                    .map_err(|e| ControlHandshakeError::CryptoError(format!("S failed: {e}")))?;
 
                 let s_bytes =
                     Zeroizing::new(pad_bignum_bytes(&s.to_vec(), RADMIN_SRP1536_MODULUS_LEN));
@@ -1468,7 +1468,7 @@ impl ControlServerSession {
                 let m1_received = find_item(&items, TAG_PROOF)
                     .ok_or(ControlHandshakeError::MissingRequiredTag { tag: TAG_PROOF })?;
                 if m1_received != *m1_expected {
-                    warn!("ControlServer: prova M1 do cliente inválida");
+                    warn!("ControlServer: invalid client M1 proof");
                     return Err(ControlHandshakeError::ProofVerificationFailed);
                 }
 
@@ -1494,11 +1494,11 @@ impl ControlServerSession {
             }
 
             ControlServerState::Established { .. } => Err(ControlHandshakeError::InvalidState(
-                "servidor já estabelecido".into(),
+                "server already established".into(),
             )),
 
             ControlServerState::Failed(reason) => Err(ControlHandshakeError::InvalidState(
-                format!("servidor em estado de falha: {reason}"),
+                format!("server in failed state: {reason}"),
             )),
         }
     }
@@ -1617,7 +1617,7 @@ mod tests {
         let n = get_srp_prime_n().unwrap();
         assert_eq!(n.num_bits(), 1536);
         assert_eq!(RADMIN_SRP_GENERATOR, 5);
-        // k = SHA-1(N || PAD192(g)) - verifica que é diferente de k=3 (legacy SRP-6)
+        // k = SHA-1(N || PAD192(g)) - verifies it differs from k=3 (legacy SRP-6)
         let expected_k_bytes = {
             let mut input = n.to_vec();
             let g_padded = {
@@ -1728,7 +1728,7 @@ mod tests {
         s3.extend(encode_item(TAG_PUBLIC_EPHEMERAL, &a_forged).unwrap());
         let s4 = server
             .step(&s3)
-            .expect("etapa 3: A = 1 em 192 bytes está em (0, N) e deve ser aceito")
+            .expect("step 3: A = 1 in 192 bytes is in (0, N) and must be accepted")
             .buffer_to_send
             .unwrap();
         let b = find_item(&decode_items(&s4).unwrap(), TAG_PUBLIC_EPHEMERAL)
@@ -1754,7 +1754,7 @@ mod tests {
                 server.step(&s5),
                 Err(ControlHandshakeError::ProofVerificationFailed)
             ),
-            "etapa 5: prova forjada com S = 1 deve falhar em ProofVerificationFailed"
+            "step 5: forged proof with S = 1 must fail with ProofVerificationFailed"
         );
     }
 
@@ -1772,12 +1772,12 @@ mod tests {
         let s4 = server.step(&s3).expect("etapa 4").buffer_to_send.unwrap();
         let s5 = client
             .step(Some(&s4))
-            .expect("etapa 5 do cliente honesto")
+            .expect("honest client step 5")
             .buffer_to_send
             .unwrap();
         assert!(
             server.step(&s5).is_ok(),
-            "controle: prova honesta deve ser aceita"
+            "control: honest proof must be accepted"
         );
     }
 
@@ -1861,7 +1861,7 @@ mod tests {
             let exp_bytes = exp.to_vec();
             assert!(
                 !previous_samples.contains(&exp_bytes),
-                "colisão detectada em expoentes aleatórios gerados"
+                "collision detected in generated random exponents"
             );
             previous_samples.push(exp_bytes);
         }

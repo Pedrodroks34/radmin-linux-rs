@@ -42,17 +42,17 @@ pub const INITIAL_MAGIC: [u8; 4] = HANDSHAKE_MAGIC;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum SessionError {
-    #[error("sessão encerrada permanentemente (Closed); não pode ser reutilizada")]
+    #[error("session permanently closed (Closed); cannot be reused")]
     SessionClosed,
-    #[error("operação inválida no estado atual da sessão: {state:?}")]
+    #[error("invalid operation in current session state: {state:?}")]
     InvalidState { state: SessionState },
-    #[error("sessão não está ativa e autenticada (estado atual: {state:?})")]
+    #[error("session is not active and authenticated (current state: {state:?})")]
     SessionNotActive { state: SessionState },
-    #[error("canal criptográfico não está instalado na sessão")]
+    #[error("cryptographic channel is not installed in the session")]
     EncryptionNotInstalled,
-    #[error("chave pública RSA-2048 do servidor não configurada para o handshake RSession")]
+    #[error("server RSA-2048 public key not configured for RSession handshake")]
     MissingServerPublicKey,
-    #[error("timeout aguardando resposta de handshake do servidor")]
+    #[error("timeout waiting for server handshake response")]
     HandshakeTimeout,
 }
 
@@ -150,7 +150,7 @@ impl SessionManager {
     ) -> Result<()> {
         if modulus.is_empty() || exponent.is_empty() {
             return Err(
-                HandshakeError::InvalidRsaKey("módulo ou expoente RSA vazio".to_string()).into(),
+                HandshakeError::InvalidRsaKey("empty RSA modulus or exponent".to_string()).into(),
             );
         }
         let n = BigNum::from_slice(modulus).map_err(|e| {
@@ -168,7 +168,7 @@ impl SessionManager {
     pub fn set_server_public_key(&mut self, pub_key: Rsa<Public>) -> Result<()> {
         if pub_key.size() as usize != RSESSION_RSA_BLOCK_SIZE {
             return Err(HandshakeError::InvalidRsaKey(format!(
-                "tamanho de chave RSA inválido: {} bytes (esperado {} bytes)",
+                "invalid RSA key size: {} bytes (expected {} bytes)",
                 pub_key.size(),
                 RSESSION_RSA_BLOCK_SIZE
             ))
@@ -223,7 +223,7 @@ impl SessionManager {
 
         self.server_addr = Some(addr.to_string());
         self.session.state = SessionState::Connecting;
-        info!("Iniciando conexão TCP de sessão com {}", addr);
+        info!("Starting session TCP connection to {}", addr);
 
         let config = ChannelConfig {
             connect_timeout: self.handshake_timeout,
@@ -241,7 +241,7 @@ impl SessionManager {
         {
             Ok(ch) => ch,
             Err(e) => {
-                let err_msg = format!("Falha de conexão TCP com {addr}: {e}");
+                let err_msg = format!("TCP connection failure to {addr}: {e}");
                 return Err(self.fail_session(err_msg).await);
             }
         };
@@ -264,7 +264,7 @@ impl SessionManager {
         if self.session.state != SessionState::ConnectedUnencrypted {
             let current = self.session.state.clone();
             let err_msg = format!(
-                "perform_handshake exige estado ConnectedUnencrypted, encontrado {current:?}"
+                "perform_handshake requires state ConnectedUnencrypted, found {current:?}"
             );
             return Err(self.fail_session(err_msg).await);
         }
@@ -287,7 +287,7 @@ impl SessionManager {
                 Ok(neg) => neg,
                 Err(e) => {
                     return Err(self
-                        .fail_session(format!("Falha ao inicializar RSession: {e}"))
+                        .fail_session(format!("Failed to initialize RSession: {e}"))
                         .await);
                 }
             };
@@ -297,7 +297,7 @@ impl SessionManager {
             Ok(step) => step,
             Err(e) => {
                 return Err(self
-                    .fail_session(format!("Falha no Estado 0 do handshake: {e}"))
+                    .fail_session(format!("Handshake State 0 failure: {e}"))
                     .await);
             }
         };
@@ -306,7 +306,7 @@ impl SessionManager {
             Some(pkt) if pkt.len() == RSESSION_RSA_BLOCK_SIZE && !step1.is_complete => pkt,
             _ => {
                 return Err(self
-                    .fail_session("Estado 0 não produziu bloco RSA de 256 bytes".to_string())
+                    .fail_session("State 0 did not produce a 256-byte RSA block".to_string())
                     .await);
             }
         };
@@ -321,7 +321,7 @@ impl SessionManager {
 
             if let Err(e) = channel.send(rsa_block.clone()).await {
                 return Err(self
-                    .fail_session(format!("Falha ao enviar bloco RSA de 256 bytes: {e}"))
+                    .fail_session(format!("Failed to send 256-byte RSA block: {e}"))
                     .await);
             }
         }
@@ -346,7 +346,7 @@ impl SessionManager {
                 Ok(Err(e)) => {
                     return Err(self
                         .fail_session(format!(
-                            "Conexão encerrada ou inválida aguardando token do servidor: {e}"
+                            "Connection closed or invalid while waiting for server token: {e}"
                         ))
                         .await);
                 }
@@ -365,14 +365,14 @@ impl SessionManager {
             Ok(step) => step,
             Err(e) => {
                 return Err(self
-                    .fail_session(format!("Resposta de servidor inválida no Estado 2: {e}"))
+                    .fail_session(format!("Invalid server response in State 2: {e}"))
                     .await);
             }
         };
 
         if !step2.is_complete || !negotiator.is_established() {
             return Err(self
-                .fail_session("Handshake RSession incompleto após Estado 2".to_string())
+                .fail_session("RSession handshake incomplete after State 2".to_string())
                 .await);
         }
 
@@ -380,7 +380,7 @@ impl SessionManager {
             Ok(tok) => tok,
             Err(e) => {
                 return Err(self
-                    .fail_session(format!("Token do servidor indisponível: {e}"))
+                    .fail_session(format!("Server token unavailable: {e}"))
                     .await);
             }
         };
@@ -389,7 +389,7 @@ impl SessionManager {
             Ok(c) => c,
             Err(e) => {
                 return Err(self
-                    .fail_session(format!("Material de chave de sessão indisponível: {e}"))
+                    .fail_session(format!("Session key material unavailable: {e}"))
                     .await);
             }
         };
@@ -399,7 +399,7 @@ impl SessionManager {
                 Some(ch) => ch,
                 None => {
                     return Err(self
-                        .fail_session("Canal TCP ausente ao instalar chave AES-256")
+                        .fail_session("TCP channel missing when installing AES-256 key")
                         .await);
                 }
             };
@@ -418,7 +418,7 @@ impl SessionManager {
         self.session.stats.last_activity = Some(Instant::now());
 
         info!(
-            "Sessão RSession estabelecida e canal AES-256-CBC ativado (token: 0x{:08x})",
+            "RSession established and AES-256-CBC channel activated (token: 0x{:08x})",
             server_token
         );
         Ok(())
@@ -435,7 +435,7 @@ impl SessionManager {
         if !negotiator.is_established() {
             return Err(self
                 .fail_session(
-                    "Tentativa de ativar sessão sem handshake RSession concluído e sem material de chave"
+                    "Attempt to activate session without completed RSession handshake or key material"
                         .to_string(),
                 )
                 .await);
@@ -454,7 +454,7 @@ impl SessionManager {
             Ok(c) => c,
             Err(e) => {
                 return Err(self
-                    .fail_session(format!("Chave ausente no negociador: {e}"))
+                    .fail_session(format!("Key missing from negotiator: {e}"))
                     .await);
             }
         };
@@ -463,7 +463,7 @@ impl SessionManager {
             Some(ch) => ch,
             None => {
                 return Err(self
-                    .fail_session("Canal TCP ausente ao ativar sessão".to_string())
+                    .fail_session("TCP channel missing when activating session".to_string())
                     .await);
             }
         };
@@ -491,16 +491,16 @@ impl SessionManager {
         let channel = self
             .channel
             .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("Sessão desconectada"))?;
+            .ok_or_else(|| anyhow::anyhow!("Session disconnected"))?;
 
         if !channel.is_encrypted() {
             return Err(SessionError::EncryptionNotInstalled.into());
         }
 
         if let Err(e) = channel.send_secure(data).await {
-            warn!("Erro ao enviar dados cifrados na sessão: {}", e);
+            warn!("Error sending encrypted session data: {}", e);
             return Err(self
-                .fail_session(format!("Falha de envio no canal seguro: {e}"))
+                .fail_session(format!("Secure channel send failure: {e}"))
                 .await);
         }
 
@@ -524,7 +524,7 @@ impl SessionManager {
         let channel = self
             .channel
             .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("Sessão desconectada"))?;
+            .ok_or_else(|| anyhow::anyhow!("Session disconnected"))?;
 
         if !channel.is_encrypted() {
             return Err(SessionError::EncryptionNotInstalled.into());
@@ -533,9 +533,9 @@ impl SessionManager {
         let data = match channel.receive_secure().await {
             Ok(pt) => pt,
             Err(e) => {
-                warn!("Erro ao receber/decifrar dados na sessão: {}", e);
+                warn!("Error receiving/decrypting session data: {}", e);
                 return Err(self
-                    .fail_session(format!("Falha de recepção/decifragem no canal seguro: {e}"))
+                    .fail_session(format!("Secure channel receive/decrypt failure: {e}"))
                     .await);
             }
         };
@@ -552,14 +552,14 @@ impl SessionManager {
         }
         self.cleanup_resources().await;
         self.session.state = SessionState::Disconnected;
-        info!("Sessão desconectada e estado criptográfico limpo");
+        info!("Session disconnected and cryptographic state cleared");
         Ok(())
     }
 
     pub async fn close(&mut self) -> Result<()> {
         self.cleanup_resources().await;
         self.session.state = SessionState::Closed;
-        info!("Sessão encerrada permanentemente (Closed)");
+        info!("Session permanently closed (Closed)");
         Ok(())
     }
 
@@ -632,10 +632,10 @@ mod tests {
             server_ch.enable_cipher(srv_cipher);
 
             let msg1 = server_ch.receive_secure().await.unwrap();
-            assert_eq!(msg1, b"Pacote seguro #1 C->S");
+            assert_eq!(msg1, b"Secure packet #1 C->S");
 
             let msg2 = server_ch.receive_secure().await.unwrap();
-            assert_eq!(msg2, b"Pacote seguro #2 C->S");
+            assert_eq!(msg2, b"Secure packet #2 C->S");
 
             server_ch
                 .send_secure(b"Resposta segura #1 S->C")
@@ -654,8 +654,8 @@ mod tests {
         assert_eq!(session.server_token(), Some(expected_token));
         assert!(session.session().connected_since.is_some());
 
-        session.send_data(b"Pacote seguro #1 C->S").await.unwrap();
-        session.send_data(b"Pacote seguro #2 C->S").await.unwrap();
+        session.send_data(b"Secure packet #1 C->S").await.unwrap();
+        session.send_data(b"Secure packet #2 C->S").await.unwrap();
 
         let reply1 = session.receive_data().await.unwrap();
         assert_eq!(reply1, b"Resposta segura #1 S->C");
@@ -692,7 +692,7 @@ mod tests {
         assert!(!session.is_encrypted());
 
         let send_err = session
-            .send_data(b"dados nao autorizados")
+            .send_data(b"unauthorized data")
             .await
             .unwrap_err();
         assert!(send_err.to_string().contains("ConnectedUnencrypted"));
@@ -726,7 +726,7 @@ mod tests {
             .unwrap_err();
         assert!(err
             .to_string()
-            .contains("sem handshake RSession concluído e sem material de chave"));
+            .contains("without completed RSession handshake or key material"));
         assert!(matches!(session.state(), SessionState::Failed(_)));
         assert!(!session.is_active());
     }
@@ -750,7 +750,7 @@ mod tests {
         });
 
         let err = session.connect(&addr.to_string()).await.unwrap_err();
-        assert!(err.to_string().contains("esperado 4 bytes, recebido 12"));
+        assert!(err.to_string().contains("expected 4 bytes, received 12"));
         assert!(matches!(session.state(), SessionState::Failed(_)));
         assert!(!session.is_active());
         assert!(!session.is_encrypted());
@@ -779,7 +779,7 @@ mod tests {
         let err = session.connect(&addr.to_string()).await.unwrap_err();
         assert!(matches!(session.state(), SessionState::Failed(_)));
         assert!(!session.is_active());
-        assert!(err.to_string().contains("aguardando token do servidor"));
+        assert!(err.to_string().contains("waiting for server token"));
         server_task.await.unwrap();
     }
 
@@ -810,7 +810,7 @@ mod tests {
 
         assert_eq!(
             session
-                .send_data(b"teste")
+                .send_data(b"test")
                 .await
                 .unwrap_err()
                 .downcast_ref::<SessionError>(),

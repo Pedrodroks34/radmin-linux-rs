@@ -53,10 +53,10 @@ impl IpcHandler for DaemonContext {
                     if enable {
                         if is_connected {
                             return IpcResponse::Success {
-                                message: "Daemon já está conectado".to_string(),
+                                message: "Daemon is already connected".to_string(),
                             };
                         }
-                        info!("Comando SwitchPower(true): conectando túnel e sessão...");
+                        info!("SwitchPower(true) command: connecting tunnel and session...");
                         self.connected.store(true, Ordering::SeqCst);
                         let assigned_ip = Ipv4Addr::new(26, 100, 200, 1);
                         *self.virtual_ip.lock().await = Some(assigned_ip);
@@ -67,7 +67,7 @@ impl IpcHandler for DaemonContext {
                         };
                         let mut t = Tunnel::new(t_cfg);
                         if let Err(e) = t.open() {
-                            warn!("Aviso ao abrir interface TAP (requer root): {}", e);
+                            warn!("Warning while opening TAP interface (requires root): {}", e);
                         }
                         *self.tunnel.lock().await = Some(t);
 
@@ -89,7 +89,7 @@ impl IpcHandler for DaemonContext {
                     }
                 }
                 IpcCommand::Disconnect => {
-                    info!("Comando Disconnect recebido");
+                    info!("Disconnect command received");
                     self.connected.store(false, Ordering::SeqCst);
                     *self.virtual_ip.lock().await = None;
                     *self.active_network.lock().await = None;
@@ -105,17 +105,17 @@ impl IpcHandler for DaemonContext {
                     network_name,
                     password,
                 } => {
-                    info!("Comando JoinNetwork recebido: {}", network_name);
+                    info!("JoinNetwork command received: {}", network_name);
                     if network_name.trim().is_empty() {
                         return IpcResponse::Error {
                             code: 400,
-                            message: "Nome da rede não pode ser vazio".to_string(),
+                            message: "Network name cannot be empty".to_string(),
                         };
                     }
                     if password.trim().is_empty() {
                         return IpcResponse::Error {
                             code: 400,
-                            message: "Senha da rede não pode ser vazia".to_string(),
+                            message: "Network password cannot be empty".to_string(),
                         };
                     }
 
@@ -126,24 +126,24 @@ impl IpcHandler for DaemonContext {
                     *self.active_network.lock().await = Some(network_name.clone());
 
                     IpcResponse::Success {
-                        message: format!("Entrou na rede '{}' com sucesso", network_name),
+                        message: format!("Successfully joined network '{}'", network_name),
                     }
                 }
                 IpcCommand::CreateNetwork {
                     network_name,
                     password,
                 } => {
-                    info!("Comando CreateNetwork recebido: {}", network_name);
+                    info!("CreateNetwork command received: {}", network_name);
                     if network_name.trim().is_empty() {
                         return IpcResponse::Error {
                             code: 400,
-                            message: "Nome da rede não pode ser vazio".to_string(),
+                            message: "Network name cannot be empty".to_string(),
                         };
                     }
                     if password.len() < 6 {
                         return IpcResponse::Error {
                             code: 400,
-                            message: "A senha da rede deve conter pelo menos 6 caracteres"
+                            message: "Network password must contain at least 6 characters"
                                 .to_string(),
                         };
                     }
@@ -155,14 +155,14 @@ impl IpcHandler for DaemonContext {
                     *self.active_network.lock().await = Some(network_name.clone());
 
                     IpcResponse::Success {
-                        message: format!("Rede '{}' criada com sucesso", network_name),
+                        message: format!("Network '{}' created successfully", network_name),
                     }
                 }
                 IpcCommand::LeaveNetwork { network_id } => {
-                    info!("Comando LeaveNetwork recebido: ID {}", network_id);
+                    info!("LeaveNetwork command received: ID {}", network_id);
                     *self.active_network.lock().await = None;
                     IpcResponse::Success {
-                        message: format!("Saiu da rede ID {}", network_id),
+                        message: format!("Left network ID {}", network_id),
                     }
                 }
                 IpcCommand::EnumNetworks => {
@@ -218,7 +218,7 @@ impl Daemon {
 
     pub async fn start(&mut self) -> Result<()> {
         self.state = DaemonState::Starting;
-        info!("Iniciando daemon do Radmin VPN...");
+        info!("Starting Radmin VPN daemon...");
 
         let server = IpcServer::new(&self.socket_path);
         let handler = self.context.clone();
@@ -226,7 +226,7 @@ impl Daemon {
 
         let handle = tokio::spawn(async move {
             if let Err(e) = server.run_loop(handler, shutdown_rx).await {
-                error!("Erro fatal no servidor IPC: {}", e);
+                error!("Fatal IPC server error: {}", e);
             }
         });
 
@@ -295,7 +295,7 @@ mod tests {
         let resp = client.send_command(&IpcCommand::QueryStatus).await.unwrap();
         match resp {
             IpcResponse::Status { connected, .. } => assert!(!connected),
-            other => panic!("Esperado Status, obtido {:?}", other),
+            other => panic!("Expected Status, got {:?}", other),
         }
 
         let resp_power = client
@@ -304,7 +304,7 @@ mod tests {
             .unwrap();
         match resp_power {
             IpcResponse::Success { message } => assert!(message.contains("Conectado")),
-            other => panic!("Esperado Success, obtido {:?}", other),
+            other => panic!("Expected Success, got {:?}", other),
         }
 
         let resp2 = client.send_command(&IpcCommand::QueryStatus).await.unwrap();
@@ -317,7 +317,7 @@ mod tests {
                 assert!(connected);
                 assert!(virtual_ip.is_some());
             }
-            other => panic!("Esperado Status, obtido {:?}", other),
+            other => panic!("Expected Status, got {:?}", other),
         }
 
         daemon.stop().await.unwrap();

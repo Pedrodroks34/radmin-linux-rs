@@ -12,19 +12,19 @@ pub const ATTR_XOR_MAPPED_ADDRESS: u16 = 0x0020;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum StunError {
-    #[error("tamanho de cabeçalho STUN inválido (< 20 bytes): {0}")]
+    #[error("invalid STUN header size (< 20 bytes): {0}")]
     InvalidHeaderSize(usize),
-    #[error("tipo de mensagem inesperado: esperado 0x{expected:04x}, recebido 0x{received:04x}")]
+    #[error("unexpected message type: expected 0x{expected:04x}, received 0x{received:04x}")]
     UnexpectedMessageType { expected: u16, received: u16 },
-    #[error("id de transação não coincide")]
+    #[error("transaction id mismatch")]
     TransactionIdMismatch,
     #[error("atributo MAPPED-ADDRESS ausente na resposta STUN")]
     MissingMappedAddress,
-    #[error("endereço com família não suportada (esperado IPv4): {0}")]
+    #[error("address with unsupported family (expected IPv4): {0}")]
     UnsupportedAddressFamily(u8),
     #[error("timeout na consulta STUN")]
     Timeout,
-    #[error("erro de socket: {0}")]
+    #[error("socket error: {0}")]
     Io(String),
 }
 

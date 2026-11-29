@@ -124,7 +124,7 @@ Sequence numbers are not strictly monotonic (frame 5487 seq = 4, frame 5493 seq 
 
 - `EVIDENCE_INDEX.md` §3 packet index: `radmin_17301.pcap` packets #688..#710 `192.168.122.77:49502 <-> 198.244.203.247:17351`, TCP Relay — establishment of the TcpRelay forwarding tunnel and exchange of E2E-encrypted data.
 - Static references (`EVIDENCE_INDEX.md` §2, Front 5): `RvROLClient.dll!0x1004d220` establishes the relay tunnel on port 17351; `RvControlSvc.exe!0x43fb60` transport enum conversion: 0 -> "TCP", 1 -> "UDP", 2 -> "TcpRelay".
-- PCAP-level relay hypothesis: flow `192.168.15.15:43139 ↔ [IP_PUBLICO_MASCARADO}:58358` (UDP, 10.156 packets, 3.1 MB) in `radmin-mine-host.pcapng`; no TLV structure identified in the first bytes; port 58358 is not the standard P2P port 9993. May be relay traffic, P2P with another peer, or unrelated background traffic. Classification: HYPOTHESIS — not confirmed as Radmin relay.
+- PCAP-level relay hypothesis: flow `192.168.15.15:43139 ↔ [PUBLIC_IP_MASKED}:58358` (UDP, 10.156 packets, 3.1 MB) in `radmin-mine-host.pcapng`; no TLV structure identified in the first bytes; port 58358 is not the standard P2P port 9993. May be relay traffic, P2P with another peer, or unrelated background traffic. Classification: HYPOTHESIS — not confirmed as Radmin relay.
 - Control server → relay on TCP/17301/17351: HYPOTHESIS; no evidence of relay on control servers (flow map §Hypothetical).
 
 ---
@@ -482,7 +482,7 @@ All are locally administered (prefix `02:`); no evidence that MACs are global or
 - Frame 315 (`radmin-connect.pcapng`): 02:08:62:e3:9a:28 → 02:50:eb:9a:6f:58 "26.239.229.134 is at 02:08:62:e3:9a:28"
 
 **Virtual IPs:** `26.239.229.134` (local client), `26.172.178.79` (peer), `26.228.42.15` (peer), `26.228.88.155` (peer, keepalive), `25.33.236.186` (ambiguous, 25.x range), `26.255.255.255` (virtual broadcast).
-**Peer physical IPs:** `[IP_PUBLICO_MASCARADO}` (peer physical IP), `103.195.103.66` (peer physical IP / relay), `25.33.236.186` (ambiguous physical/virtual IP).
+**Peer physical IPs:** `[PUBLIC_IP_MASKED}` (peer physical IP), `103.195.103.66` (peer physical IP / relay), `25.33.236.186` (ambiguous physical/virtual IP).
 
 **Encapsulation:** NOT determined. Section 6.8 shows the same payload on virtual and physical interfaces, but the packet format inside the VPN is unknown. Classification: virtual interface PARTIALLY CHARACTERIZED; packet encapsulation NOT READY.
 
@@ -540,7 +540,7 @@ The second round produced 20 analysis fronts (`PCAP_FORENSICS_DEEP_DIVE.md` §Su
 | 7 | Hole punching CONFIRMED | Deep dive §Front 05; Flow Map §Confirmed | HYPOTHESIS — only transmission attempts observed, no proof of successful NAT traversal | Downgrade to HYPOTHESIS |
 | 8 | Virtual interface READY for implementation | Readiness §11 | Contradiction — encapsulation is NOT READY | Downgrade to PARTIALLY CHARACTERIZED |
 | 9 | STUN READY | Readiness §5 | Overestimated — attributes undecoded, no magic cookie | Downgrade to PARTIALLY CHARACTERIZED |
-| 10 | `[IP_PUBLICO_MASCARADO}` delimiter | All second-round documents | Error — closing `}` instead of `]` | Fix to `[IP_PUBLICO_MASCARADO]` |
+| 10 | `[PUBLIC_IP_MASKED}` delimiter | All second-round documents | Error — closing `}` instead of `]` | Fix to `[PUBLIC_IP_MASKED]` |
 | 11 | Portuguese text in documents | Deep dive, readiness, corrections, flow map, catalog | Violates the English-only documentation rule | Translate all documents to English |
 
 ### 9.2 Contradictions between documents
@@ -577,7 +577,7 @@ Note: `EVIDENCE_INDEX.md` §1 lists `radmin_17301.pcap` at 85 packets yet indexe
 
 - **Encrypted traffic:** TCP/17301, TCP/17351 payloads and the UDP/9993 region 0x2e–0x5d are encrypted; no keys are available, so the application protocol inside these flows cannot be determined.
 - **Handshake not captured:** the initial 8-byte handshake `00 00 00 04 03 00 00 00` does not appear at the start of any captured connection (see Claim 2 in §9.3); it may occur before capture start.
-- **Relay not confirmed:** the high-volume flow to `[IP_PUBLICO_MASCARADO}:58358` (10,156 packets, 3.1 MB) may be relay traffic, direct P2P, or another service — insufficient evidence to classify.
+- **Relay not confirmed:** the high-volume flow to `[PUBLIC_IP_MASKED}:58358` (10,156 packets, 3.1 MB) may be relay traffic, direct P2P, or another service — insufficient evidence to classify.
 - **NAT type not determined:** a single STUN response per server is insufficient to classify NAT behavior.
 - **Limited frame pairs:** only 3 virtual↔physical frame pairs compared for encapsulation analysis.
 - **Single session:** all observations come from one session between two peers; results may not generalize.

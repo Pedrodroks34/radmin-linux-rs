@@ -83,22 +83,22 @@ impl Tunnel {
         if self.config.mock_mode {
             let (mock, _) = MockTap::new();
             self.device = Some(AnyTap::Mock(mock));
-            info!("Dispositivo TAP aberto em modo de simulação (MockTap)");
+            info!("TAP device opened in simulation mode (MockTap)");
             return Ok(());
         }
 
         match LinuxTap::open(&self.config.interface_name) {
             Ok(tap) => {
                 let name = tap.name().to_string();
-                info!("Interface TAP Linux aberta: {}", name);
+                info!("Linux TAP interface opened: {}", name);
 
                 if let Err(e) = InterfaceConfigurator::set_mtu(&name, self.config.mtu) {
-                    warn!("Não foi possível configurar MTU via Netlink/ioctl: {}", e);
+                    warn!("Could not configure MTU via Netlink/ioctl: {}", e);
                 }
 
                 if let Some(mac) = self.config.mac_address {
                     if let Err(e) = InterfaceConfigurator::set_mac_address(&name, mac) {
-                        warn!("Não foi possível configurar endereço MAC via ioctl: {}", e);
+                        warn!("Could not configure MAC address via ioctl: {}", e);
                     }
                 }
 
@@ -109,13 +109,13 @@ impl Tunnel {
                             .subnet
                             .as_deref()
                             .and_then(|s| s.parse::<std::net::Ipv4Addr>().ok())
-                            .unwrap_or(std::net::Ipv4Addr::new(255, 0, 0, 0)); // /8 padrão Radmin 26.0.0.0/8
+                            .unwrap_or(std::net::Ipv4Addr::new(255, 0, 0, 0)); // Radmin default /8 26.0.0.0/8
 
                         if let Err(e) =
                             InterfaceConfigurator::set_ip_and_netmask(&name, ip, netmask)
                         {
                             warn!(
-                                "Não foi possível atribuir IP virtual via Netlink/ioctl: {}",
+                                "Could not assign virtual IP via Netlink/ioctl: {}",
                                 e
                             );
                         }
@@ -123,14 +123,14 @@ impl Tunnel {
                 }
 
                 if let Err(e) = InterfaceConfigurator::set_up(&name) {
-                    warn!("Não foi possível ativar interface (IFF_UP): {}", e);
+                    warn!("Could not activate interface (IFF_UP): {}", e);
                 }
 
                 self.device = Some(AnyTap::Linux(tap));
                 Ok(())
             }
             Err(e) => {
-                error!("Falha ao abrir interface TAP: {}", e);
+                error!("Failed to open TAP interface: {}", e);
                 Err(anyhow::anyhow!(e))
             }
         }
@@ -144,7 +144,7 @@ impl Tunnel {
         let dev = self
             .device
             .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("Dispositivo TAP não inicializado"))?;
+            .ok_or_else(|| anyhow::anyhow!("TAP device not initialized"))?;
 
         let mut buf = vec![0u8; self.config.mtu as usize + 14 + 4]; // MTU + Ethernet header + VLAN
         let n = dev.read_frame(&mut buf).await?;
@@ -158,7 +158,7 @@ impl Tunnel {
         let dev = self
             .device
             .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("Dispositivo TAP não inicializado"))?;
+            .ok_or_else(|| anyhow::anyhow!("TAP device not initialized"))?;
 
         let n = dev.write_frame(frame).await?;
         self.metrics.tx_frames.fetch_add(1, Ordering::Relaxed);
@@ -223,13 +223,13 @@ impl ForwardingPump {
                             Err(e) => {
                                 metrics_tx.crypto_errors.fetch_add(1, Ordering::Relaxed);
                                 metrics_tx.dropped_frames.fetch_add(1, Ordering::Relaxed);
-                                debug!("Erro ao cifrar quadro Ethernet: {}", e);
+                                debug!("Error encrypting Ethernet frame: {}", e);
                             }
                         }
                     }
                     Ok(_) => {}
                     Err(e) => {
-                        warn!("Erro ao ler do TAP: {}", e);
+                        warn!("Error reading from TAP: {}", e);
                         break;
                     }
                 }
@@ -245,7 +245,7 @@ impl ForwardingPump {
             tokio::select! {
                 Some(encrypted_frame) = outbound_rx.recv() => {
                     if let Err(e) = transport.send(encrypted_frame).await {
-                        error!("Erro ao enviar quadro pelo transporte TCP: {}", e);
+                        error!("Error sending frame over TCP transport: {}", e);
                         break;
                     }
                 }
@@ -255,7 +255,7 @@ impl ForwardingPump {
                             match crypto_out.decrypt(&framed_packet.payload).await {
                                 Ok(eth_frame) => {
                                     if let Err(e) = tap_writer.write_frame(&eth_frame).await {
-                                        warn!("Erro ao injetar quadro Ethernet no TAP: {}", e);
+                                        warn!("Error injecting Ethernet frame into TAP: {}", e);
                                         metrics_rx.dropped_frames.fetch_add(1, Ordering::Relaxed);
                                     } else {
                                         metrics_rx.rx_frames.fetch_add(1, Ordering::Relaxed);
@@ -265,7 +265,7 @@ impl ForwardingPump {
                                 Err(e) => {
                                     metrics_rx.crypto_errors.fetch_add(1, Ordering::Relaxed);
                                     metrics_rx.dropped_frames.fetch_add(1, Ordering::Relaxed);
-                                    error!("Falha de integridade no quadro recebido, encerrando o canal: {}", e);
+                                    error!("Integrity failure on received frame, closing channel: {}", e);
                                     crypto_failure = Some(e.to_string());
                                     break;
                                 }
@@ -283,7 +283,7 @@ impl ForwardingPump {
         running_pump.store(false, Ordering::SeqCst);
         tap_reader_handle.abort();
         match crypto_failure {
-            Some(reason) => Err(anyhow::anyhow!("falha criptográfica no canal: {}", reason)),
+            Some(reason) => Err(anyhow::anyhow!("cryptographic failure on channel: {}", reason)),
             None => Ok(()),
         }
     }
@@ -332,7 +332,7 @@ mod tests {
 
         let outcome = tokio::time::timeout(Duration::from_secs(2), handle)
             .await
-            .expect("o pump deve encerrar após falha criptográfica");
+            .expect("pump must stop after cryptographic failure");
         assert!(outcome.unwrap().is_err());
     }
 
@@ -390,7 +390,7 @@ mod tests {
                 let outbound = m.recv_outbound().await.unwrap();
                 assert_eq!(outbound, reply_frame);
             }
-            _ => panic!("Esperado MockTap"),
+            _ => panic!("Expected MockTap"),
         }
 
         pump.stop();

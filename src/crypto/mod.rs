@@ -81,12 +81,12 @@ impl CryptoChannel {
             Some(state) => {
                 let mut guard = state
                     .lock()
-                    .map_err(|_| anyhow::anyhow!("falha ao obter lock do estado criptográfico"))?;
+                    .map_err(|_| anyhow::anyhow!("failed to acquire cryptographic state lock"))?;
                 let ct = guard.encrypt(plaintext)?;
                 Ok(ct)
             }
             None => Err(anyhow::anyhow!(
-                "Canal criptográfico ativo mas chave não foi negociada/configurada"
+                "Cryptographic channel active but key was not negotiated/configured"
             )),
         }
     }
@@ -100,12 +100,12 @@ impl CryptoChannel {
             Some(state) => {
                 let mut guard = state
                     .lock()
-                    .map_err(|_| anyhow::anyhow!("falha ao obter lock do estado criptográfico"))?;
+                    .map_err(|_| anyhow::anyhow!("failed to acquire cryptographic state lock"))?;
                 let pt = guard.decrypt(ciphertext)?;
                 Ok(pt)
             }
             None => Err(anyhow::anyhow!(
-                "Canal criptográfico ativo mas chave não foi negociada/configurada"
+                "Cryptographic channel active but key was not negotiated/configured"
             )),
         }
     }

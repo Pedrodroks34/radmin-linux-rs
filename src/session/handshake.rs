@@ -27,27 +27,27 @@ pub const DEFAULT_RSA_PUBLIC_EXPONENT: [u8; 3] = [0x01, 0x00, 0x01];
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum HandshakeError {
-    #[error("chave RSA inválida ou ausente no handshake: {0}")]
+    #[error("invalid or missing RSA key in handshake: {0}")]
     InvalidRsaKey(String),
-    #[error("entrada inesperada no Estado 0 do cliente: recebido {len} bytes (esperado 0)")]
+    #[error("unexpected input in client State 0: received {len} bytes (expected 0)")]
     UnexpectedInputInState0 { len: usize },
     #[error(
-        "bloco criptográfico RSA de tamanho inválido: esperado {expected} bytes, recebido {actual}"
+        "invalid RSA ciphertext block size: expected {expected} bytes, received {actual}"
     )]
     InvalidRsaBlockSize { expected: usize, actual: usize },
-    #[error("tamanho de plaintext RSA decifrado inválido: esperado {expected} bytes (0x4c), recebido {actual}")]
+    #[error("invalid decrypted RSA plaintext size: expected {expected} bytes (0x4c), received {actual}")]
     InvalidDecryptedPlaintextSize { expected: usize, actual: usize },
-    #[error("tamanho de token do servidor inválido no Estado 2: esperado {expected} bytes, recebido {actual}")]
+    #[error("invalid server token size in State 2: expected {expected} bytes, received {actual}")]
     InvalidServerTokenSize { expected: usize, actual: usize },
-    #[error("estado de handshake inesperado: {0}")]
+    #[error("unexpected handshake state: {0}")]
     UnexpectedState(String),
-    #[error("sessão RSession ainda não estabelecida (is_established == 0)")]
+    #[error("RSession not yet established (is_established == 0)")]
     SessionNotEstablished,
-    #[error("falha na geração CSPRNG: {0}")]
+    #[error("CSPRNG generation failure: {0}")]
     CsprngFailed(String),
-    #[error("falha na cifragem RSA PKCS#1 v1.5: {0}")]
+    #[error("RSA PKCS#1 v1.5 encryption failure: {0}")]
     RsaEncryptionFailed(String),
-    #[error("falha na decifragem RSA PKCS#1 v1.5: {0}")]
+    #[error("RSA PKCS#1 v1.5 decryption failure: {0}")]
     RsaDecryptionFailed(String),
 }
 
@@ -143,7 +143,7 @@ impl HandshakeNegotiator {
         if server_modulus.is_empty() || server_exponent.is_empty() {
             self.fail_and_clear();
             return Err(HandshakeError::InvalidRsaKey(
-                "módulo ou expoente RSA vazio".to_string(),
+                "empty RSA modulus or exponent".to_string(),
             ));
         }
 
@@ -165,7 +165,7 @@ impl HandshakeNegotiator {
         if rsa.size() as usize != RSESSION_RSA_BLOCK_SIZE {
             self.fail_and_clear();
             return Err(HandshakeError::InvalidRsaKey(format!(
-                "tamanho de chave RSA inválido: {} bytes (esperado {} bytes / 2048 bits)",
+                "invalid RSA key size: {} bytes (expected {} bytes / 2048 bits)",
                 rsa.size(),
                 RSESSION_RSA_BLOCK_SIZE
             )));
@@ -239,7 +239,7 @@ impl HandshakeNegotiator {
                     None => {
                         self.fail_and_clear();
                         return Err(HandshakeError::InvalidRsaKey(
-                            "chave pública RSA do servidor não configurada".to_string(),
+                            "server RSA public key not configured".to_string(),
                         ));
                     }
                 };
@@ -283,7 +283,7 @@ impl HandshakeNegotiator {
                 self.is_established = false;
                 self.stage = HandshakeStage::ClientState2WaitingServerToken;
                 info!(
-                    "RSession Estado 0 -> Estado 2: bloco RSA PKCS#1 v1.5 de {} bytes gerado",
+                    "RSession State 0 -> State 2: generated {} byte RSA PKCS#1 v1.5 block",
                     RSESSION_RSA_BLOCK_SIZE
                 );
 
@@ -319,7 +319,7 @@ impl HandshakeNegotiator {
                 self.is_established = true;
                 self.stage = HandshakeStage::State3Completed;
                 debug!(
-                    "RSession Estado 2 -> Estado 3: token do servidor 0x{:08x} validado, sessão estabelecida",
+                    "RSession State 2 -> State 3: server token 0x{:08x} validated, session established",
                     token
                 );
 
@@ -332,7 +332,7 @@ impl HandshakeNegotiator {
             other => {
                 self.fail_and_clear();
                 Err(HandshakeError::UnexpectedState(format!(
-                    "GetNextBuffer inválido no estado {other:?}"
+                    "invalid GetNextBuffer in state {other:?}"
                 )))
             }
         }
@@ -376,7 +376,7 @@ impl RSessionServer {
     ) -> Result<Self, HandshakeError> {
         if private_key.size() as usize != RSESSION_RSA_BLOCK_SIZE {
             return Err(HandshakeError::InvalidRsaKey(format!(
-                "tamanho de chave privada RSA inválido: {} bytes (esperado {} bytes)",
+                "invalid RSA private key size: {} bytes (expected {} bytes)",
                 private_key.size(),
                 RSESSION_RSA_BLOCK_SIZE
             )));
@@ -510,7 +510,7 @@ impl RSessionServer {
             other => {
                 self.fail_and_clear();
                 Err(HandshakeError::UnexpectedState(format!(
-                    "GetNextBuffer inválido no servidor em estado {other:?}"
+                    "invalid server GetNextBuffer in state {other:?}"
                 )))
             }
         }
@@ -556,7 +556,7 @@ mod tests {
     use super::*;
 
     fn generate_test_server_rsa() -> (Rsa<Private>, Vec<u8>, Vec<u8>) {
-        let rsa = Rsa::generate(2048).expect("geração RSA-2048 deve suceder");
+        let rsa = Rsa::generate(2048).expect("RSA-2048 generation must succeed");
         let modulus = rsa.n().to_vec();
         let exponent = rsa.e().to_vec();
         (rsa, modulus, exponent)
@@ -592,11 +592,11 @@ mod tests {
         );
         assert!(
             !client.is_established(),
-            "Estado 2 ainda não pode marcar a sessão como estabelecida nem liberar a chave"
+            "State 2 must not mark the session established or release the key yet"
         );
         assert_eq!(client.get_key(), Err(HandshakeError::SessionNotEstablished));
 
-        let client_pkt = step1.output.expect("Estado 0 deve emitir pacote de 256B");
+        let client_pkt = step1.output.expect("State 0 must emit a 256-byte packet");
         assert_eq!(client_pkt.len(), RSESSION_RSA_BLOCK_SIZE);
 
         let srv_step = server.get_next_buffer(Some(&client_pkt)).unwrap();
@@ -605,7 +605,7 @@ mod tests {
         assert_eq!(server.stage(), HandshakeStage::State3Completed);
         assert_eq!(server.get_client_params().unwrap(), client_params);
 
-        let token_pkt = srv_step.output.expect("Estado 1 deve emitir token de 4B");
+        let token_pkt = srv_step.output.expect("State 1 must emit a 4-byte token");
         assert_eq!(token_pkt.len(), RSESSION_SERVER_TOKEN_SIZE);
         assert_eq!(token_pkt, expected_server_token.to_le_bytes());
 

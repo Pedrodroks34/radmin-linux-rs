@@ -2,7 +2,7 @@
 name = "radmin-vpn"
 version = "0.1.0"
 edition = "2021"
-description = "Cliente Linux nativo do Radmin VPN (engineering reverse, interoperável com infraestrutura oficial)"
+description = "Native Linux client for Radmin VPN (reverse engineering, interoperable with official infrastructure)"
 authors = ["radmin-vpn-linux project"]
 license = "GPL-3.0-only"
 
@@ -37,7 +37,7 @@ uuid = { version = "1", features = ["v4"] }
 zeroize = { version = "1.9.1", features = ["zeroize_derive"] }
 
 [features]
-# Servidor SRP emulado (ControlServerSession). Apenas para testes; nao e o servidor oficial.
+# Emulated SRP server (ControlServerSession). For testing only; not the official server.
 srp-test-emulator = []
 
 [dev-dependencies]

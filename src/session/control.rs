@@ -13,25 +13,25 @@ pub const RADMIN_CONTROL_PORT: u16 = 17301;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ControlSessionError {
-    #[error("conexão de controle permanentemente fechada")]
+    #[error("control connection permanently closed")]
     Closed,
 
-    #[error("operação inválida no estado atual: {state:?}")]
+    #[error("invalid operation in current state: {state:?}")]
     InvalidState { state: ControlConnectionState },
 
-    #[error("conexão de controle não está ativa/cifrada (estado atual: {state:?})")]
+    #[error("control connection is not active/encrypted (current state: {state:?})")]
     NotActive { state: ControlConnectionState },
 
-    #[error("timeout aguardando resposta do servidor de controle")]
+    #[error("timeout waiting for control server response")]
     Timeout,
 
-    #[error("erro no handshake de controle SRP-6a: {0}")]
+    #[error("SRP-6a control handshake error: {0}")]
     Handshake(#[from] ControlHandshakeError),
 
-    #[error("canal de transporte indisponível")]
+    #[error("transport channel unavailable")]
     NoTransport,
 
-    #[error("falha de I/O na conexão: {0}")]
+    #[error("connection I/O failure: {0}")]
     Io(String),
 }
 
@@ -128,7 +128,7 @@ impl ControlConnection {
         let channel = match TcpChannel::connect(addr, config).await {
             Ok(ch) => ch,
             Err(e) => {
-                let msg = format!("Falha de conexão TCP com {addr}: {e}");
+                let msg = format!("TCP connection failure to {addr}: {e}");
                 error!("{msg}");
                 self.state = ControlConnectionState::Failed(msg);
                 return Err(ControlSessionError::Io(format!("{e}")));
@@ -139,14 +139,14 @@ impl ControlConnection {
         self.state = ControlConnectionState::ConnectedUnencrypted;
 
         if let Err(e) = self.perform_control_handshake().await {
-            self.fail_session(format!("Falha no handshake de controle: {e}"))
+            self.fail_session(format!("Control handshake failure: {e}"))
                 .await;
             return Err(e);
         }
 
         self.state = ControlConnectionState::SessionActive;
         self.stats.last_activity = Some(Instant::now());
-        info!(server = %addr, "Conexão de controle autenticada e cifrada com sucesso!");
+        info!(server = %addr, "Control connection authenticated and encrypted successfully!");
 
         Ok(())
     }
@@ -159,19 +159,19 @@ impl ControlConnection {
 
         self.state = ControlConnectionState::VersionExchange;
         let version_pkt = ControlClientNegotiator::create_version_packet();
-        debug!("Enviando pacote de versão de protocolo ({SHELPER_PROTOCOL_VERSION})...");
+        debug!("Sending protocol version packet ({SHELPER_PROTOCOL_VERSION})...");
 
         channel
             .send(version_pkt.to_vec())
             .await
-            .map_err(|e| ControlSessionError::Io(format!("Envio da versão falhou: {e}")))?;
+            .map_err(|e| ControlSessionError::Io(format!("Version send failed: {e}")))?;
         self.stats.tx_bytes += 4;
         self.stats.tx_packets += 1;
 
         let version_frame = tokio::time::timeout(self.timeout, channel.receive())
             .await
             .map_err(|_| ControlSessionError::Timeout)?
-            .map_err(|e| ControlSessionError::Io(format!("Recebimento da versão falhou: {e}")))?;
+            .map_err(|e| ControlSessionError::Io(format!("Version receive failed: {e}")))?;
         self.stats.rx_bytes += version_frame.payload.len() as u64;
         self.stats.rx_packets += 1;
 
@@ -240,7 +240,7 @@ impl ControlConnection {
         let step6_out = negotiator.step(Some(&step6_frame.payload))?;
         if !step6_out.is_complete || !negotiator.is_established() {
             return Err(ControlSessionError::Handshake(
-                ControlHandshakeError::InvalidState("Handshake não estabelecido no Step 6".into()),
+                ControlHandshakeError::InvalidState("Handshake not established at Step 6".into()),
             ));
         }
 
@@ -248,7 +248,7 @@ impl ControlConnection {
         channel.enable_cipher(cipher_state);
 
         self.negotiator = Some(negotiator);
-        debug!("Cifra de sessão ativada no transporte TCP da conexão de controle");
+        debug!("Session cipher activated on control connection TCP transport");
 
         Ok(())
     }
@@ -308,7 +308,7 @@ impl ControlConnection {
             let _ = ch.close().await;
         }
         self.state = ControlConnectionState::Closed;
-        info!("Conexão de controle encerrada e material criptográfico destruído.");
+        info!("Control connection closed and cryptographic material destroyed.");
     }
 
     async fn fail_session(&mut self, reason: String) {

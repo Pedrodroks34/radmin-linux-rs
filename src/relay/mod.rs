@@ -21,16 +21,16 @@ pub const TAG_RELAY_AUTH: u32 = 0x70000014;
 #[derive(Debug, Error)]
 pub enum RelayError {
     #[error(
-        "buffer de mensagem de relay insuficiente: necessário {needed}, disponível {available}"
+        "insufficient relay message buffer: need {needed}, available {available}"
     )]
     BufferTooShort { needed: usize, available: usize },
-    #[error("tag de relay inválida ou inesperada: 0x{0:08x}")]
+    #[error("invalid or unexpected relay tag: 0x{0:08x}")]
     InvalidTag(u32),
-    #[error("sequência inesperada de relay: esperado {expected}, recebido {actual}")]
+    #[error("unexpected relay sequence: expected {expected}, received {actual}")]
     UnexpectedSequence { expected: u32, actual: u32 },
-    #[error("canal de relay não conectado")]
+    #[error("relay channel not connected")]
     NotConnected,
-    #[error("erro de E/S no canal de relay: {0}")]
+    #[error("relay channel I/O error: {0}")]
     Io(String),
 }
 
@@ -219,7 +219,7 @@ impl RelayClient {
     }
 
     pub async fn connect(&mut self) -> Result<()> {
-        info!("Conectando ao servidor TcpRelay em {}", self.server.address);
+        info!("Connecting to TcpRelay server at {}", self.server.address);
         let config = ChannelConfig {
             channel_type: ChannelType::Relay,
             connect_timeout: Duration::from_secs(5),
@@ -228,7 +228,7 @@ impl RelayClient {
 
         let channel = TcpChannel::connect(&self.server.address.to_string(), config).await?;
         self.channel = Some(channel);
-        info!("Conexão TCP com TcpRelay estabelecida");
+        info!("TCP connection with TcpRelay established");
         Ok(())
     }
 
@@ -237,7 +237,7 @@ impl RelayClient {
         let channel = self
             .channel
             .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("Relay não conectado"))?;
+            .ok_or_else(|| anyhow::anyhow!("Relay not connected"))?;
 
         let mut init_msg = TcpRelayMessage::new();
         init_msg.add_seq(self.sequence);
@@ -247,7 +247,7 @@ impl RelayClient {
         let init_bytes = init_msg.to_bytes();
         channel.send(init_bytes).await?;
         debug!(
-            "Mensagem de inicialização de relay enviada para nó 0x{:016x}",
+            "Relay initialization message sent to node 0x{:016x}",
             peer_node_id
         );
 
@@ -255,7 +255,7 @@ impl RelayClient {
         let resp_msg = TcpRelayMessage::parse(&resp_frame.payload)?;
         let seq = resp_msg
             .get_seq()
-            .ok_or_else(|| anyhow::anyhow!("Resposta de relay sem contador de sequência"))?;
+            .ok_or_else(|| anyhow::anyhow!("Relay response without sequence counter"))?;
         if seq != self.sequence {
             return Err(RelayError::UnexpectedSequence {
                 expected: self.sequence,
@@ -265,7 +265,7 @@ impl RelayClient {
         }
         self.sequence += 1;
 
-        debug!("Handshake de TcpRelay validado na sequência {}", seq);
+        debug!("TcpRelay handshake validated at sequence {}", seq);
         Ok(())
     }
 
@@ -280,7 +280,7 @@ impl RelayClient {
         let channel = self
             .channel
             .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("Relay não está conectado"))?;
+            .ok_or_else(|| anyhow::anyhow!("Relay is not connected"))?;
 
         if channel.is_encrypted() {
             channel.send_secure(data).await
@@ -293,7 +293,7 @@ impl RelayClient {
         let channel = self
             .channel
             .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("Relay não está conectado"))?;
+            .ok_or_else(|| anyhow::anyhow!("Relay is not connected"))?;
 
         if channel.is_encrypted() {
             channel.receive_secure().await
@@ -356,7 +356,7 @@ impl PathSelector {
             info!("Tentando caminho direto P2P UDP com {}", udp_addr);
             if let Ok(true) = puncher.punch_hole(udp_addr, self.direct_timeout, 2).await {
                 info!(
-                    "Conexão P2P direta UDP estabelecida com sucesso com {}",
+                    "Direct UDP P2P connection successfully established with {}",
                     udp_addr
                 );
                 let socket = UdpSocket::bind("0.0.0.0:0").await?;
@@ -374,7 +374,7 @@ impl PathSelector {
                 ..Default::default()
             };
             let direct_channel = TcpChannel::from_stream(tcp_stream, config);
-            info!("Conexão P2P direta TCP estabelecida com {}", peer_tcp_addr);
+            info!("Direct TCP P2P connection established with {}", peer_tcp_addr);
             return Ok(PathConnection::TcpDirect(direct_channel));
         }
 

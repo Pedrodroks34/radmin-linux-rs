@@ -21,17 +21,17 @@ impl NetworkManager {
 
     pub async fn join_network(&mut self, _network_id: &str) -> Result<()> {
         Err(anyhow::anyhow!(
-            "Entrada em rede não implementada (ROLClient_JoinNetwork)"
+            "Network join not implemented (ROLClient_JoinNetwork)"
         ))
     }
 
     pub async fn leave_network(&mut self, _network_id: &str) -> Result<()> {
-        Err(anyhow::anyhow!("Saída de rede não implementada"))
+        Err(anyhow::anyhow!("Network leave not implemented"))
     }
 
     pub async fn add_route(&self, _dest: &str, _gateway: std::net::Ipv4Addr) -> Result<()> {
         Err(anyhow::anyhow!(
-            "Manipulação de rotas não implementada (netlink)"
+            "Route manipulation not implemented (netlink)"
         ))
     }
 }

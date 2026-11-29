@@ -5,14 +5,14 @@ use std::path::PathBuf;
 #[derive(Parser, Debug)]
 #[command(
     name = "radmin-vpn",
-    about = "Cliente Linux nativo e independente do Radmin VPN"
+    about = "Independent native Linux client for Radmin VPN"
 )]
 pub struct Cli {
     #[arg(
         short,
         long,
         value_name = "FILE",
-        help = "Caminho do arquivo de configuração"
+        help = "Path to the configuration file"
     )]
     pub config: Option<PathBuf>,
 
@@ -28,7 +28,7 @@ pub enum Commands {
         #[arg(short, long, default_value = "radmin0")]
         name: String,
 
-        #[arg(long, help = "Testar com dispositivo virtual Mock sem root")]
+        #[arg(long, help = "Test with virtual Mock device without root")]
         mock: bool,
     },
 
@@ -36,18 +36,18 @@ pub enum Commands {
         #[arg(
             short,
             long,
-            help = "Endereço do servidor Radmin VPN (ex: 45.162.230.182:17301)"
+            help = "Radmin VPN server address (e.g. 45.162.230.182:17301)"
         )]
         server: Option<String>,
 
-        #[arg(long, help = "Executar com dispositivo virtual em modo Mock")]
+        #[arg(long, help = "Run with virtual device in Mock mode")]
         mock: bool,
     },
 
     Disconnect,
 
     Config {
-        #[arg(long, help = "Gerar arquivo de configuração padrão")]
+        #[arg(long, help = "Generate default configuration file")]
         generate: Option<PathBuf>,
     },
 
@@ -90,15 +90,15 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
                     } = resp
                     {
                         println!("==========================================");
-                        println!(" Radmin VPN Linux - Status do Cliente");
+                        println!(" Radmin VPN Linux - Client Status");
                         println!("==========================================");
-                        println!("Versão:          v{}", crate::VERSION);
+                        println!("Version:          v{}", crate::VERSION);
                         println!(
-                            "Estado:          {}",
+                            "State:            {}",
                             if connected {
-                                "Conectado"
+                                "Connected"
                             } else {
-                                "Desconectado"
+                                "Disconnected"
                             }
                         );
                         println!(
@@ -110,29 +110,29 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
                             virtual_ip
                                 .as_deref()
                                 .or(config.interface.local_ip.as_deref())
-                                .unwrap_or("Não atribuído")
+                                .unwrap_or("Not assigned")
                         );
                         println!(
-                            "Rede Ativa:      {}",
-                            active_network.as_deref().unwrap_or("Nenhuma")
+                            "Active network:   {}",
+                            active_network.as_deref().unwrap_or("None")
                         );
                         println!("Peers online:    {}", peers_online);
-                        println!("Criptografia:    AES-256-CBC (Famatech proprietary frame padding/trailer)");
+                        println!("Encryption:    AES-256-CBC (Famatech proprietary frame padding/trailer)");
                         println!("Daemon PID:      {}", client.server_pid());
                         println!("==========================================");
                     }
                 }
                 Err(_) => {
                     println!("==========================================");
-                    println!(" Radmin VPN Linux - Status do Cliente");
+                    println!(" Radmin VPN Linux - Client Status");
                     println!("==========================================");
-                    println!("Versão:          v{}", crate::VERSION);
-                    println!("Daemon:          Não está em execução");
+                    println!("Version:          v{}", crate::VERSION);
+                    println!("Daemon:          Not running");
                     println!(
                         "Interface TAP:   {} (MTU {})",
                         config.interface.interface_name, config.interface.mtu
                     );
-                    println!("Dica:            Execute 'radmin-vpn start' para iniciar o serviço.");
+                    println!("Hint:            Run 'radmin-vpn start' to start the service.");
                     println!("==========================================");
                 }
             }
@@ -140,28 +140,28 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
         }
 
         Commands::Interface { name, mock } => {
-            println!("Verificando interface TAP '{}'...", name);
+            println!("Checking TAP interface '{}'...", name);
             if mock {
                 let (mock_tap, _) = crate::tunnel::MockTap::new();
                 let tap = crate::tunnel::AnyTap::Mock(mock_tap);
-                println!("✓ Dispositivo MockTap inicializado com sucesso em memória (sem root).");
+                println!("✓ MockTap device initialized successfully in memory (no root).");
                 let mut buf = [0u8; 128];
                 let _ = tap.write_frame(&[0xff; 14]).await;
                 let _ = tap.read_frame(&mut buf).await;
-                println!("✓ Teste de leitura/escrita no MockTap concluído com sucesso.");
+                println!("✓ MockTap read/write test completed successfully.");
                 return Ok(());
             }
 
             match crate::tunnel::LinuxTap::open(&name) {
                 Ok(tap) => {
                     println!(
-                        "✓ Interface TAP Linux '{}' criada/aberta com sucesso via /dev/net/tun!",
+                        "✓ Linux TAP interface '{}' successfully created/opened via /dev/net/tun!",
                         tap.name()
                     );
-                    println!("✓ Flags configuradas: IFF_TAP | IFF_NO_PI");
+                    println!("✓ Flags set: IFF_TAP | IFF_NO_PI");
                 }
                 Err(e) => {
-                    eprintln!("✗ Falha ao abrir interface TAP: {}", e);
+                    eprintln!("✗ Failed to open TAP interface: {}", e);
                     return Err(anyhow::anyhow!(e));
                 }
             }
@@ -171,17 +171,17 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
         Commands::Connect { server, mock } => {
             let socket_path = resolve_socket_path();
             if let Ok(mut client) = IpcClient::connect(&socket_path).await {
-                println!("Conectando via daemon em execução...");
+                println!("Connecting via running daemon...");
                 match client
                     .send_command(&IpcCommand::SwitchPower { enable: true })
                     .await?
                 {
                     IpcResponse::Success { message } => {
-                        println!("✓ Conexão iniciada com sucesso via daemon: {}", message);
+                        println!("✓ Connection started successfully via daemon: {}", message);
                         return Ok(());
                     }
                     IpcResponse::Error { message, .. } => {
-                        eprintln!("✗ Daemon retornou erro ao conectar: {}", message);
+                        eprintln!("✗ Daemon returned error when connecting: {}", message);
                         return Ok(());
                     }
                     _ => {}
@@ -190,36 +190,36 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
 
             let server_addr = server.unwrap_or_else(|| "45.162.230.182:17301".to_string());
             println!(
-                "Conectando ao servidor Radmin VPN em {} (modo standalone)...",
+                "Connecting to Radmin VPN server at {} (standalone mode)...",
                 server_addr
             );
 
             let mut session = crate::session::SessionManager::new();
-            println!("Estado: Conectando...");
+            println!("Status: Connecting...");
 
             tokio::select! {
                 res = session.connect(&server_addr) => {
                     match res {
                         Ok(()) => {
-                            println!("✓ Sessão estabelecida com sucesso!");
-                            println!("✓ Handshake TLV e chave de autenticação negociados.");
-                            println!("Pressione Ctrl+C para desconectar...");
+                            println!("✓ Session established successfully!");
+                            println!("✓ TLV handshake and authentication key negotiated.");
+                            println!("Press Ctrl+C to disconnect...");
                             tokio::signal::ctrl_c().await?;
-                            println!("\nSinal recebido. Desconectando graciosamente...");
+                            println!("\nSignal received. Disconnecting gracefully...");
                             session.disconnect().await?;
-                            println!("✓ Sessão encerrada.");
+                            println!("✓ Session closed.");
                         }
                         Err(e) => {
-                            eprintln!("✗ Erro ao conectar: {}", e);
+                            eprintln!("✗ Error connecting: {}", e);
                             if mock {
-                                println!("(Modo mock ativado: canal emulado)");
+                                println!("(Mock mode enabled: emulated channel)");
                             }
                             return Err(e);
                         }
                     }
                 }
                 _ = tokio::signal::ctrl_c() => {
-                    println!("\nOperação cancelada pelo usuário.");
+                    println!("\nOperation cancelled by user.");
                     session.disconnect().await?;
                 }
             }
@@ -236,18 +236,18 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
                     match resp {
                         IpcResponse::Success { message } => {
                             println!(
-                                "✓ Conexão VPN desconectada com sucesso via daemon: {}",
+                                "✓ VPN connection disconnected successfully via daemon: {}",
                                 message
                             );
                         }
                         IpcResponse::Error { message, .. } => {
-                            eprintln!("✗ Erro ao desconectar: {}", message);
+                            eprintln!("✗ Error disconnecting: {}", message);
                         }
                         _ => {}
                     }
                 }
                 Err(_) => {
-                    println!("O daemon do Radmin VPN não está em execução.");
+                    println!("The Radmin VPN daemon is not running.");
                 }
             }
             Ok(())
@@ -256,7 +256,7 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
         Commands::Config { generate } => {
             if let Some(target) = generate {
                 crate::config::save(&target, &config)?;
-                println!("✓ Configuração padrão gerada em {}", target.display());
+                println!("✓ Default configuration generated at {}", target.display());
             } else {
                 let serialized = toml::to_string_pretty(&config)?;
                 println!("{}", serialized);
@@ -275,18 +275,18 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
                     match client.send_command(&cmd).await? {
                         IpcResponse::Success { message } => {
                             println!(
-                                "✓ Ingressou na rede '{}' com sucesso ({}).",
+                                "✓ Joined network '{}' successfully ({}).",
                                 network, message
                             );
                         }
                         IpcResponse::Error { message, .. } => {
-                            eprintln!("✗ Falha ao ingressar na rede '{}': {}", network, message);
+                            eprintln!("✗ Failed to join network '{}': {}", network, message);
                         }
                         _ => {}
                     }
                 }
                 Err(_) => {
-                    eprintln!("✗ Erro: O daemon do Radmin VPN não está em execução. Inicie com 'radmin-vpn start'.");
+                    eprintln!("✗ Error: The Radmin VPN daemon is not running. Start it with 'radmin-vpn start'.");
                 }
             }
             Ok(())
@@ -300,16 +300,16 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
                     let cmd = IpcCommand::LeaveNetwork { network_id: net_id };
                     match client.send_command(&cmd).await? {
                         IpcResponse::Success { message } => {
-                            println!("✓ Saiu da rede '{}' com sucesso ({}).", network, message);
+                            println!("✓ Left network '{}' com sucesso ({}).", network, message);
                         }
                         IpcResponse::Error { message, .. } => {
-                            eprintln!("✗ Falha ao sair da rede '{}': {}", network, message);
+                            eprintln!("✗ Failed to leave network '{}': {}", network, message);
                         }
                         _ => {}
                     }
                 }
                 Err(_) => {
-                    eprintln!("✗ Erro: O daemon do Radmin VPN não está em execução.");
+                    eprintln!("✗ Error: The Radmin VPN daemon is not running.");
                 }
             }
             Ok(())
@@ -321,28 +321,28 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
                 Ok(mut client) => match client.send_command(&IpcCommand::EnumNetworks).await? {
                     IpcResponse::NetworkList { networks } => {
                         if networks.is_empty() {
-                            println!("Nenhuma rede virtual conectada no momento.");
+                            println!("No virtual network connected at the moment.");
                         } else {
-                            println!("Redes virtuais associadas ({}):", networks.len());
+                            println!("Associated virtual networks ({}):", networks.len());
                             for (i, net) in networks.iter().enumerate() {
                                 println!("  [{}] {}", i + 1, net);
                             }
                         }
                     }
                     IpcResponse::Error { message, .. } => {
-                        eprintln!("✗ Erro ao listar redes: {}", message);
+                        eprintln!("✗ Error listing networks: {}", message);
                     }
                     _ => {}
                 },
                 Err(_) => {
-                    eprintln!("✗ Erro: O daemon do Radmin VPN não está em execução.");
+                    eprintln!("✗ Error: The Radmin VPN daemon is not running.");
                 }
             }
             Ok(())
         }
 
         Commands::Start => {
-            println!("Iniciando daemon do Radmin VPN Linux...");
+            println!("Starting Radmin VPN Linux daemon...");
             let mut daemon = crate::daemon::Daemon::new(config);
             daemon.start().await
         }
@@ -352,15 +352,15 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
             match IpcClient::connect(&socket_path).await {
                 Ok(mut client) => match client.send_command(&IpcCommand::Disconnect).await? {
                     IpcResponse::Success { message } => {
-                        println!("✓ Comando de encerramento enviado ao daemon: {}", message);
+                        println!("✓ Shutdown command sent to daemon: {}", message);
                     }
                     IpcResponse::Error { message, .. } => {
-                        eprintln!("✗ Erro ao encerrar daemon: {}", message);
+                        eprintln!("✗ Error shutting down daemon: {}", message);
                     }
                     _ => {}
                 },
                 Err(_) => {
-                    println!("Nenhum daemon do Radmin VPN está em execução.");
+                    println!("No Radmin VPN daemon is running.");
                 }
             }
             Ok(())
@@ -386,7 +386,7 @@ mod tests {
                 assert_eq!(name, "radmin1");
                 assert!(mock);
             }
-            _ => panic!("Esperado comando Interface"),
+            _ => panic!("Expected Interface command"),
         }
     }
 
@@ -404,7 +404,7 @@ mod tests {
                 assert_eq!(server, Some("127.0.0.1:17301".to_string()));
                 assert!(mock);
             }
-            _ => panic!("Esperado comando Connect"),
+            _ => panic!("Expected Connect command"),
         }
     }
 }

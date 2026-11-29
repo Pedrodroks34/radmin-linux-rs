@@ -23,14 +23,14 @@ impl Authenticator {
 
     pub async fn register(&self, _creds: &Credentials) -> Result<AuthenticationResult> {
         Err(anyhow::anyhow!(
-            "Fluxo de autenticação não implementado: \
-             handshake do ROL não extraído dos binários (requer REA dinâmica)"
+            "Authentication flow not implemented: \
+             ROL handshake not extracted from binaries (requires dynamic RE)"
         ))
     }
 
     pub async fn authenticate(&self, _creds: &Credentials) -> Result<AuthenticationResult> {
         Err(anyhow::anyhow!(
-            "Autenticação não implementada (aguardando evidência de protocolo)"
+            "Authentication not implemented (awaiting protocol evidence)"
         ))
     }
 }

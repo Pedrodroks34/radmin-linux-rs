@@ -24,13 +24,13 @@ pub fn hash_network_password(password: &str) -> [u8; 20] {
 
 #[derive(Debug, Error)]
 pub enum ControlProtocolError {
-    #[error("tag obrigatória ausente: 0x{0:08x}")]
+    #[error("required tag missing: 0x{0:08x}")]
     MissingRequiredTag(u32),
-    #[error("tipo de dado TLV inválido para tag 0x{tag:08x}: esperado {expected}")]
+    #[error("invalid TLV data type for tag 0x{tag:08x}: expected {expected}")]
     InvalidTagType { tag: u32, expected: &'static str },
-    #[error("tamanho inválido para endereço IPv4: esperado 4 bytes, encontrado {0}")]
+    #[error("invalid size for IPv4 address: expected 4 bytes, found {0}")]
     InvalidIpv4Length(usize),
-    #[error("formato UTF-8 inválido para nome da rede: {0}")]
+    #[error("invalid UTF-8 format for network name: {0}")]
     Utf8Error(#[from] std::string::FromUtf8Error),
 }
 
@@ -252,7 +252,7 @@ impl ControlMessage {
         }
 
         Err(anyhow::anyhow!(
-            "Mensagem TLV não corresponde a nenhum padrão de controle conhecido"
+            "TLV message does not match any known control pattern"
         ))
     }
 

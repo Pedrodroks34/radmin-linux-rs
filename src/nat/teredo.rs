@@ -10,11 +10,11 @@ pub const IPV6_HEADER_LEN: usize = 40;
 
 #[derive(Debug, Error)]
 pub enum TeredoError {
-    #[error("tamanho insuficiente para cabeçalho IPv6/Teredo: necessário 40 bytes, recebido {0}")]
+    #[error("insufficient size for IPv6/Teredo header: need 40 bytes, received {0}")]
     TruncatedHeader(usize),
-    #[error("endereço IPv6 não possui prefixo Teredo (2001:0000::/32): {0}")]
+    #[error("IPv6 address has no Teredo prefix (2001:0000::/32): {0}")]
     NotTeredoPrefix(Ipv6Addr),
-    #[error("erro de E/S no socket UDP Teredo: {0}")]
+    #[error("Teredo UDP socket I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("timeout aguardando resposta de hole punching direto")]
     Timeout,
@@ -169,7 +169,7 @@ impl UdpHolePuncher {
         timeout: Duration,
         max_attempts: usize,
     ) -> Result<bool> {
-        info!("Iniciando UDP Hole Punching com {}", peer_addr);
+        info!("Starting UDP hole punching with {}", peer_addr);
         let probe_magic = b"RADMIN_P2P_PROBE";
 
         for attempt in 1..=max_attempts {
@@ -178,7 +178,7 @@ impl UdpHolePuncher {
                 attempt, peer_addr
             );
             if let Err(e) = self.local_socket.send_to(probe_magic, peer_addr).await {
-                warn!("Falha ao enviar sonda UDP: {}", e);
+                warn!("Failed to send UDP probe: {}", e);
             }
 
             let attempt_timeout = timeout / max_attempts as u32;
@@ -208,7 +208,7 @@ impl UdpHolePuncher {
             }
         }
 
-        warn!("UDP Hole Punching com {} esgotou o tempo limite", peer_addr);
+        warn!("UDP hole punching with {} timed out", peer_addr);
         Ok(false)
     }
 }
@@ -249,7 +249,7 @@ mod tests {
 
         let src_teredo = TeredoAddress::from_ipv6(&decap.src_ip).unwrap();
         assert_eq!(src_teredo.server_ipv4, Ipv4Addr::new(20, 201, 205, 4));
-        assert_eq!(src_teredo.mapped_port, 58137); // Porta real do pacote UDP #10!
+        assert_eq!(src_teredo.mapped_port, 58137); // Real port of UDP packet #10!
     }
 
     #[test]

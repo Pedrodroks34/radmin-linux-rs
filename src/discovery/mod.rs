@@ -18,9 +18,9 @@ pub struct DiscoveredServer {
 pub async fn discover_ros_server(config: &DiscoveryConfig) -> Result<Vec<DiscoveredServer>> {
     let _ = config;
     Err(anyhow::anyhow!(
-        "Descoberta de servidor ROS não implementada: \
-         hostname do ROS e endpoint DoH ainda não foram extraídos dos binários \
-         (requer análise dinâmica ou decompilação)."
+        "ROS server discovery not implemented: \
+         ROS hostname and DoH endpoint have not yet been extracted from the binaries \
+         (requires dynamic analysis or decompilation)."
     ))
 }
 
@@ -33,7 +33,7 @@ impl NodeResolver {
 
     pub async fn resolve_nodes(&self) -> Result<Vec<crate::protocol::RosNodeAddress>> {
         Err(anyhow::anyhow!(
-            "Resolução de nós não implementada (aguardando detalhes do protocolo ROS)"
+            "Node resolution not implemented (awaiting ROS protocol details)"
         ))
     }
 }

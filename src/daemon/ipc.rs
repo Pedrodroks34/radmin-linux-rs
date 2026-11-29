@@ -36,17 +36,17 @@ pub fn resolve_socket_path() -> PathBuf {
 
 #[derive(Debug, Error)]
 pub enum IpcError {
-    #[error("tamanho insuficiente para handshake IPC: esperado 25 bytes, recebido {0}")]
+    #[error("insufficient size for IPC handshake: expected 25 bytes, received {0}")]
     HandshakeTruncated(usize),
-    #[error("magic IPC inválido: esperado 0x{expected:08x}, recebido 0x{actual:08x}")]
+    #[error("invalid IPC magic: expected 0x{expected:08x}, received 0x{actual:08x}")]
     InvalidMagic { expected: u32, actual: u32 },
-    #[error("código de comando IPC desconhecido: 0x{0:04x}")]
+    #[error("unknown IPC command code: 0x{0:04x}")]
     UnknownCommand(u16),
-    #[error("erro de E/S no socket IPC: {0}")]
+    #[error("IPC socket I/O error: {0}")]
     Io(#[from] std::io::Error),
-    #[error("desconexão prematura do cliente/servidor IPC")]
+    #[error("premature IPC client/server disconnect")]
     Disconnected,
-    #[error("falha na serialização/deserialização: {0}")]
+    #[error("serialization/deserialization failure: {0}")]
     Serialization(String),
 }
 
@@ -212,7 +212,7 @@ impl IpcCommand {
         let len = u32::from_le_bytes(buf[2..6].try_into().unwrap()) as usize;
         if buf.len() < 6 + len {
             return Err(anyhow::anyhow!(
-                "Payload de comando IPC truncado: esperado {}, disponível {}",
+                "Truncated IPC command payload: expected {}, available {}",
                 len,
                 buf.len() - 6
             ));
@@ -265,7 +265,7 @@ impl IpcResponse {
         let len = u32::from_le_bytes(buf[0..4].try_into().unwrap()) as usize;
         if buf.len() < 4 + len {
             return Err(anyhow::anyhow!(
-                "Payload de resposta IPC truncado: esperado {}, disponível {}",
+                "Truncated IPC response payload: expected {}, available {}",
                 len,
                 buf.len() - 4
             ));
@@ -313,7 +313,7 @@ impl IpcServer {
         let _ = std::fs::set_permissions(&self.socket_path, std::fs::Permissions::from_mode(0o600));
 
         self.listener = Some(listener);
-        info!("IPC Server ouvindo com segurança em {:?}", self.socket_path);
+        info!("IPC server securely listening on {:?}", self.socket_path);
         Ok(())
     }
 
@@ -321,7 +321,7 @@ impl IpcServer {
         let listener = self
             .listener
             .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("Listener IPC não inicializado"))?;
+            .ok_or_else(|| anyhow::anyhow!("IPC listener not initialized"))?;
 
         let (mut stream, _addr) = listener.accept().await?;
 
@@ -329,7 +329,7 @@ impl IpcServer {
         stream.read_exact(&mut handshake_buf).await?;
         let client_handshake = IpcHandshake::parse(&handshake_buf)?;
         debug!(
-            "Cliente IPC conectado (PID: {})",
+            "IPC client connected (PID: {})",
             client_handshake.client_pid
         );
 
@@ -358,16 +358,16 @@ impl IpcServer {
                             tokio::spawn(async move {
                                 let mut handshake_buf = [0u8; IPC_HANDSHAKE_SIZE];
                                 if let Err(e) = stream.read_exact(&mut handshake_buf).await {
-                                    warn!("Falha ao ler handshake IPC do cliente: {}", e);
+                                    warn!("Failed to read IPC handshake from client: {}", e);
                                     return;
                                 }
                                 if let Err(e) = IpcHandshake::parse(&handshake_buf) {
-                                    warn!("Handshake IPC inválido do cliente: {}", e);
+                                    warn!("Invalid client IPC handshake: {}", e);
                                     return;
                                 }
                                 let server_hs = IpcHandshake::new(std::process::id());
                                 if let Err(e) = stream.write_all(&server_hs.to_bytes()).await {
-                                    warn!("Falha ao responder handshake IPC: {}", e);
+                                    warn!("Failed to reply to IPC handshake: {}", e);
                                     return;
                                 }
 
@@ -376,11 +376,11 @@ impl IpcServer {
                                     match stream.read_exact(&mut cmd_header).await {
                                         Ok(_) => {},
                                         Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
-                                            debug!("Cliente IPC desconectou");
+                                            debug!("IPC client disconnected");
                                             break;
                                         }
                                         Err(e) => {
-                                            debug!("Erro de leitura IPC do cliente: {}", e);
+                                            debug!("IPC client read error: {}", e);
                                             break;
                                         }
                                     }
@@ -388,7 +388,7 @@ impl IpcServer {
                                     let payload_len = u32::from_le_bytes(cmd_header[2..6].try_into().unwrap()) as usize;
                                     let mut payload = vec![0u8; payload_len];
                                     if let Err(e) = stream.read_exact(&mut payload).await {
-                                        warn!("Falha ao ler payload do comando IPC: {}", e);
+                                        warn!("Failed to read IPC command payload: {}", e);
                                         break;
                                     }
 
@@ -402,7 +402,7 @@ impl IpcServer {
                                             warn!("Comando IPC malformado: {}", e);
                                             let err_resp = IpcResponse::Error {
                                                 code: 400,
-                                                message: format!("Comando inválido: {}", e),
+                                                message: format!("Invalid command: {}", e),
                                             };
                                             if let Ok(b) = err_resp.serialize() {
                                                 let _ = stream.write_all(&b).await;
@@ -415,12 +415,12 @@ impl IpcServer {
                                     match resp.serialize() {
                                         Ok(resp_bytes) => {
                                             if let Err(e) = stream.write_all(&resp_bytes).await {
-                                                warn!("Falha ao enviar resposta IPC: {}", e);
+                                                warn!("Failed to send IPC response: {}", e);
                                                 break;
                                             }
                                         }
                                         Err(e) => {
-                                            error!("Falha ao serializar resposta IPC: {}", e);
+                                            error!("Failed to serialize IPC response: {}", e);
                                             break;
                                         }
                                     }
@@ -428,12 +428,12 @@ impl IpcServer {
                             });
                         }
                         Err(e) => {
-                            warn!("Erro ao aceitar conexão IPC: {}", e);
+                            warn!("Error accepting IPC connection: {}", e);
                         }
                     }
                 }
                 _ = shutdown_rx.recv() => {
-                    info!("Sinal de encerramento IPC recebido. Finalizando servidor...");
+                    info!("IPC shutdown signal received. Shutting down server...");
                     break;
                 }
             }
@@ -528,7 +528,7 @@ mod tests {
                 assert_eq!(expected, IPC_DEFAULT_MAGIC);
                 assert_eq!(actual, 0x000000ff);
             }
-            _ => panic!("Esperado InvalidMagic"),
+            _ => panic!("Expected InvalidMagic"),
         }
     }
 

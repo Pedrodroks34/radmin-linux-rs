@@ -33,7 +33,7 @@ async fn test_e2e_ethernet_pipeline() {
         0x1a, 0x1b, 0x1c, 0x1d, // Sender IP (26.27.28.29)
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Target MAC
         0x1a, 0x1b, 0x1c, 0xfe, // Target IP (26.27.28.254)
-        0x00, 0x00, 0x00, 0x00, // Padding até 64 bytes
+        0x00, 0x00, 0x00, 0x00, // Padding up to 64 bytes
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     ];
 
@@ -42,11 +42,11 @@ async fn test_e2e_ethernet_pipeline() {
         .await
         .expect("envio seguro de quadro Ethernet");
 
-    let received_frame = server_ch.receive_secure().await.expect("recepção segura");
+    let received_frame = server_ch.receive_secure().await.expect("secure receive");
 
     assert_eq!(
         received_frame, arp_ethernet_frame,
-        "Quadro recebido deve ser idêntico ao quadro Ethernet transmitido"
+        "Received frame must be identical to the transmitted Ethernet frame"
     );
 
     let ip_packet = vec![
@@ -58,12 +58,12 @@ async fn test_e2e_ethernet_pipeline() {
     server_ch
         .send_secure(&ip_packet)
         .await
-        .expect("servidor envia pacote");
+        .expect("server sends packet");
 
     let client_received = client_ch
         .receive_secure()
         .await
-        .expect("cliente recebe pacote");
+        .expect("client receives packet");
 
     assert_eq!(client_received, ip_packet);
 }
@@ -74,7 +74,7 @@ async fn test_e2e_crypto_tampering_resilience() {
     let mut enc = FamatechCipherState::new(key);
     let mut dec = FamatechCipherState::new(key);
 
-    let original_payload = b"Payload seguro de teste contra adulteracao".to_vec();
+    let original_payload = b"Secure test payload against tampering".to_vec();
     let mut ciphertext = enc.encrypt(&original_payload).expect("cifrar");
 
     ciphertext[10] ^= 0x01;
@@ -82,7 +82,7 @@ async fn test_e2e_crypto_tampering_resilience() {
     let res = dec.decrypt(&ciphertext);
     assert!(
         res.is_err(),
-        "Ciphertext adulterado deve ser rejeitado na verificação de integridade"
+        "Tampered ciphertext must be rejected by integrity verification"
     );
 }
 
@@ -350,21 +350,21 @@ async fn test_e2e_phase2_control_channel_srp_tampered_proof_fails_closed() {
         let s5 = srv_ch.receive().await.expect("recv step 5");
         let mut tampered_payload = s5.payload;
         let last_idx = tampered_payload.len() - 1;
-        tampered_payload[last_idx] ^= 0xEE; // Corrompe byte final da prova M1
+        tampered_payload[last_idx] ^= 0xEE; // Corrupt final byte of M1 proof
 
         let srv_res = srv_session.step(&tampered_payload);
         assert_eq!(
             srv_res,
             Err(ControlHandshakeError::ProofVerificationFailed),
-            "Servidor deve rejeitar prova M1 adulterada com ProofVerificationFailed"
+            "Server must reject tampered M1 proof with ProofVerificationFailed"
         );
         assert!(
             !srv_session.is_established(),
-            "Servidor NÃO deve estabelecer sessão após falha na verificação de M1"
+            "Server must NOT establish a session after M1 verification failure"
         );
         assert!(
             matches!(srv_session.state(), ControlServerState::Failed(_)),
-            "Servidor deve transicionar irreversivelmente para estado Failed"
+            "Server must transition irreversibly to Failed state"
         );
 
         srv_ch.close().await.expect("srv_ch close");
@@ -374,13 +374,13 @@ async fn test_e2e_phase2_control_channel_srp_tampered_proof_fails_closed() {
     let res = client_conn.connect(&addr.to_string()).await;
     assert!(
         res.is_err(),
-        "Conexão com prova adulterada deve falhar no cliente"
+        "Connection with tampered proof must fail on the client"
     );
 
-    assert!(!client_conn.is_active(), "Cliente não deve ficar ativo");
+    assert!(!client_conn.is_active(), "Client must not remain active");
     assert!(
         matches!(client_conn.state(), ControlConnectionState::Failed(_)),
-        "Cliente deve estar em estado Failed"
+        "Client must be in Failed state"
     );
 
     let send_res = client_conn.send_message(b"unauthorized").await;
@@ -435,7 +435,7 @@ async fn test_e2e_phase2_control_channel_srp_tampered_m2_fails_closed() {
         let s6 = srv_session.step(&s5.payload).expect("server step 6");
         let mut tampered_buf = s6.buffer_to_send.unwrap();
         let last_idx = tampered_buf.len() - 1;
-        tampered_buf[last_idx] ^= 0xEE; // Corrompe byte final da prova M2
+        tampered_buf[last_idx] ^= 0xEE; // Corrupt final byte of M2 proof
 
         srv_ch
             .send(tampered_buf)
@@ -445,7 +445,7 @@ async fn test_e2e_phase2_control_channel_srp_tampered_m2_fails_closed() {
         let next_frame = srv_ch.receive().await;
         assert!(
             next_frame.is_err(),
-            "Servidor deve observar EOF ou erro de conexão após cliente abortar"
+            "Server must observe EOF or connection error after client aborts"
         );
         srv_ch.close().await.expect("server close");
     });
@@ -454,7 +454,7 @@ async fn test_e2e_phase2_control_channel_srp_tampered_m2_fails_closed() {
     let res = client_conn.connect(&addr.to_string()).await;
     assert!(
         res.is_err(),
-        "Conexão com M2 adulterado deve falhar no cliente"
+        "Connection with tampered M2 must fail on the client"
     );
 
     assert!(!client_conn.is_active());

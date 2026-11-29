@@ -420,7 +420,7 @@ Source: `docs/PCAP_PREVIOUS_REPORT_CORRECTIONS.md`. Audited document: `docs/PCAP
 | 1 | Section 9.1, offset table | Declared size 137 bytes, but offsets go only to 0x72 (120 bytes). 17 bytes missing. | CRITICAL | Extend table to 0x8a (137 bytes) or revise size to 120 bytes |
 | 2 | Section 9.1 | Field `00 04` interpreted as TLV without specifying endianness | MEDIUM | Specify big-endian for IP and port |
 | 3 | Section 4.1 | Server table omits 45.162.230.182:17351 | LOW | Add entry for 45.162.230.182:17351 |
-| 4 | Section 4.5 | IP `[IP_PUBLICO_MASCARADO]` not masked | CRITICAL (privacy) | Replace with `[IP_PUBLICO_MASCARADO]` |
+| 4 | Section 4.5 | IP `[PUBLIC_IP_MASKED]` not masked | CRITICAL (privacy) | Replace with `[PUBLIC_IP_MASKED]` |
 | 5 | Section 9.3 | Relay classified as HYPOTHESIS without specific flow evidence | LOW | Keep as HYPOTHESIS, add specific flow observed |
 | 6 | Section 11 | TLV 0x30 not mentioned as not found | LOW | Add note that it was not found in PCAPs |
 | 7 | Section 5.1 | TPKT detected by Wireshark mentioned as "possible dissector misinterpretation" without investigation | MEDIUM | Investigate whether TPKT is dissector artifact or real protocol |
@@ -434,13 +434,13 @@ Source: `docs/PCAP_PREVIOUS_REPORT_CORRECTIONS.md`. Audited document: `docs/PCAP
 
 **#1 — UDP/9993 Message Size Error (CRITICAL):** Frame 116 of `radmin-mine.pcapng` (interface 1): frame.len=179, udp.length=145, UDP payload=137 bytes. Report documents only first 120 bytes (0x00–0x77); last 17 bytes (0x78–0x8a) not described. Extend offset table with bytes 0x78–0x8a (`00 00`, `00 08 ea c9`, `0a 00`, `00`, `00 01 94 db 79 5b`, `4e`, `0b`, `2c` — mostly INCONCLUSIVE) or revise declared size to 120 bytes.
 
-**#2 — Endianness of Field 0x0004 (MEDIUM):** Frame 116 offset 0x71–0x74: `1a ac b2 4f` = 26.172.178.79 big-endian; 0x75–0x76: `27 09` = 9993 big-endian. Frame 127 offset 0x71–0x74: `b1 70 4f e2` = [IP_PUBLICO_MASCARADO] big-endian; 0x75–0x76: `27 09` = 9993 big-endian. Specify big-endian (network byte order) for IP and port; correct offset from 0x5e to 0x6f.
+**#2 — Endianness of Field 0x0004 (MEDIUM):** Frame 116 offset 0x71–0x74: `1a ac b2 4f` = 26.172.178.79 big-endian; 0x75–0x76: `27 09` = 9993 big-endian. Frame 127 offset 0x71–0x74: `b1 70 4f e2` = [PUBLIC_IP_MASKED] big-endian; 0x75–0x76: `27 09` = 9993 big-endian. Specify big-endian (network byte order) for IP and port; correct offset from 0x5e to 0x6f.
 
 **#3 — Missing Server 45.162.230.182:17351 (LOW):** `radmin_vm.pcap`: TCP connections to 45.162.230.182:17351 (frames 5483–5528). Add as alternative control server entry.
 
-**#4 — Public IP Not Masked (CRITICAL — Privacy):** `[IP_PUBLICO_MASCARADO]` appears in high-volume flow (10,156 packets, 3.1 MB) in `radmin-mine-host.pcapng`. Replace all occurrences. Status: corrected in `docs/PCAP_FORENSICS_REPORT.md` version (7 occurrences replaced).
+**#4 — Public IP Not Masked (CRITICAL — Privacy):** `[PUBLIC_IP_MASKED]` appears in high-volume flow (10,156 packets, 3.1 MB) in `radmin-mine-host.pcapng`. Replace all occurrences. Status: corrected in `docs/PCAP_FORENSICS_REPORT.md` version (7 occurrences replaced).
 
-**#5 — Relay as HYPOTHESIS Without Specific Flow (LOW):** Flow `192.168.15.15:43139 ↔ [IP_PUBLICO_MASCARADO]:58358` (UDP, 10,156 packets, 3.1 MB) may be relay but no direct evidence it is a Radmin relay server. Keep as HYPOTHESIS; add: uses port 58358 (not 9993), no TLV structure in first bytes, could be another service/background app.
+**#5 — Relay as HYPOTHESIS Without Specific Flow (LOW):** Flow `192.168.15.15:43139 ↔ [PUBLIC_IP_MASKED]:58358` (UDP, 10,156 packets, 3.1 MB) may be relay but no direct evidence it is a Radmin relay server. Keep as HYPOTHESIS; add: uses port 58358 (not 9993), no TLV structure in first bytes, could be another service/background app.
 
 **#6 — TLV 0x30 Not Found (LOW):** Exhaustive search of all 6 PCAPs found no 192-byte field associated with tag `0x30`. Add note: TLV `0x30` 192-byte field from previous static RE reports not found in any PCAP; may be present only in initial handshake (not captured) or message types not observed.
 
@@ -463,7 +463,7 @@ Source: `docs/PCAP_PREVIOUS_REPORT_CORRECTIONS.md`. Audited document: `docs/PCAP
 | A | Reclassify UDP/9993 as encrypted | No keys to verify; encrypted appearance is not proof |
 | B | Identify encryption algorithm | No reference material or keys |
 | C | Classify NAT type | Single STUN response insufficient |
-| D | Confirm relay for [IP_PUBLICO_MASCARADO]:58358 | No evidence it is Radmin server |
+| D | Confirm relay for [PUBLIC_IP_MASKED]:58358 | No evidence it is Radmin server |
 | E | Confirm handshake `00 00 00 04 03 00 00 00` | Does not appear in any capture |
 | F | Correct STUN magic cookie claim | See Correction #12 |
 | G | Correct STUN transaction ID size | See Correction #12 |

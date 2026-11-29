@@ -44,7 +44,7 @@ Commit-base: `9eecbfe`. Basis: 6 PCAP/PCAPNG captures in `claude-handoff/pcaps/`
 - UDP/9993: 5 message families by size (28, 33, 99, 137, 247–641 bytes); Family A (137 bytes) partially mapped; 17 undocumented bytes at offset 0x78–0x8a of Family A.
 - UDP/47836: 4-byte payload `XX YY 00 00` (sequential counter, increments +1 per message, ~1 second interval, one direction only: 26.228.88.155 → 26.239.229.134). Layout ambiguous: `uint16 LE counter + 2 zero bytes` vs `uint32 LE counter` — indistinguishable because upper 16 bits are always zero.
 - Virtual interface `radminvpn0` with IP `26.239.229.134/8`; ARP for virtual address resolution; locally administered MACs (prefix `02:`).
-- High-volume flow (3.1 MB) between 192.168.15.15:43139 and [IP_PUBLICO_MASCARADO]:58358 (UDP) — no evidence this is a Radmin relay server.
+- High-volume flow (3.1 MB) between 192.168.15.15:43139 and [PUBLIC_IP_MASKED]:58358 (UDP) — no evidence this is a Radmin relay server.
 
 **Implementation priority recommendations (PCAP):**
 1. Capture initial handshake (blocker — without handshake, no control connection).
@@ -310,9 +310,9 @@ Relevant function addresses in `shelper.dll`:
 
 | Item | Binary | Rust | Status |
 |------|--------|------|--------|
-| SRP-6a `k` | `SHA-1(N||PAD(g))` | Before: `k=3`; After: `SHA-1(N||PAD(g))` | **CORRIGIDO (fixed)** |
-| Identity hash | UTF-16LE (obj+0x8) | Before: UTF-8; After: UTF-16LE raw bytes | **CORRIGIDO (fixed)** |
-| 64→32+32 AES key | Two separate 32B keys | One 32B key for both directions | **NÃO CORRIGIDO (not fixed)** — split mapping unknown |
+| SRP-6a `k` | `SHA-1(N||PAD(g))` | Before: `k=3`; After: `SHA-1(N||PAD(g))` | **FIXED** |
+| Identity hash | UTF-16LE (obj+0x8) | Before: UTF-8; After: UTF-16LE raw bytes | **FIXED** |
+| 64→32+32 AES key | Two separate 32B keys | One 32B key for both directions | **NOT FIXED** — split mapping unknown |
 | AES-256-CBC | Confirmed | Confirmed | OK |
 | 0xCC padding | Confirmed | Confirmed | OK |
 | 9-byte trailer (folded MD5) | Confirmed | Confirmed | OK |
@@ -385,7 +385,7 @@ pub static RADMIN_SRP_K: OnceLock<BigNum> = OnceLock::new();
 pub fn srp_k() -> Result<BigNum, ControlHandshakeError> {
     RADMIN_SRP_K.get_or_init(|| {
         let n_bytes = BigNum::from_hex_str(RADMIN_SRP1536_PRIME_HEX)
-            .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao carregar N: {e}")))?;
+            .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to load N: {e}")))?;
         let g_bytes = [RADMIN_SRP_GENERATOR];
         let mut pad_g = vec![0u8; RADMIN_SRP1536_MODULUS_LEN - g_bytes.len()];
         pad_g.extend_from_slice(&g_bytes);
@@ -394,7 +394,7 @@ pub fn srp_k() -> Result<BigNum, ControlHandshakeError> {
         input.extend_from_slice(&pad_g);
         let k_hash = sha1(&input);
         BigNum::from_slice(&k_hash)
-            .map_err(|e| ControlHandshakeError::CryptoError(format!("falha ao criar k: {e}")))
+            .map_err(|e| ControlHandshakeError::CryptoError(format!("failed to create k: {e}")))
     })?;
     Ok(RADMIN_SRP_K.get().unwrap().clone())
 }
@@ -407,7 +407,7 @@ Validation test: `test_srp_group_parameters` calculates `k = SHA-1(N || PAD192(g
 Before:
 ```rust
 let mut cred_buf = Zeroizing::new(Vec::with_capacity(username.len() + 1 + password.len()));
-cred_buf.extend_from_slice(username.as_bytes());  // UTF-8 (INCORRETO)
+cred_buf.extend_from_slice(username.as_bytes());  // UTF-8 (INCORRECT)
 cred_buf.push(b':');
 cred_buf.extend_from_slice(password.as_bytes());
 ```
@@ -415,7 +415,7 @@ cred_buf.extend_from_slice(password.as_bytes());
 After:
 ```rust
 let mut cred_buf = Zeroizing::new(Vec::with_capacity(username.len() + 1 + password.len()));
-cred_buf.extend_from_slice(&encode_identity(username));  // UTF-16LE (correto)
+cred_buf.extend_from_slice(&encode_identity(username));  // UTF-16LE (correct)
 cred_buf.push(b':');
 cred_buf.extend_from_slice(password.as_bytes());
 ```

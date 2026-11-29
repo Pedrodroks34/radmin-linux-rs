@@ -13,21 +13,21 @@ pub const PAD_BYTE: u8 = 0xCC;
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum CryptoError {
-    #[error("payload vazio não permitido")]
+    #[error("empty payload not allowed")]
     EmptyPayload,
-    #[error("tamanho de chave inválido: {size} bytes (esperado {expected} bytes)")]
+    #[error("invalid key size: {size} bytes (expected {expected} bytes)")]
     InvalidKeyLength { expected: usize, size: usize },
-    #[error("tamanho de ciphertext inválido: {size} (deve ser múltiplo de 16 e >= 16)")]
+    #[error("invalid ciphertext size: {size} (must be a multiple of 16 and >= 16)")]
     InvalidCiphertextSize { size: usize },
-    #[error("tamanho de padding inválido: {pad_len} (deve estar entre 9 e 24 e ser menor que o bloco total)")]
+    #[error("invalid padding size: {pad_len} (must be between 9 and 24 and smaller than the total block)")]
     InvalidPaddingLength { pad_len: usize },
     #[error(
-        "byte de padding corrompido na posição {offset}: esperado 0xCC, encontrado 0x{found:02x}"
+        "corrupt padding byte at offset {offset}: expected 0xCC, found 0x{found:02x}"
     )]
     CorruptedPaddingByte { offset: usize, found: u8 },
-    #[error("trailer corrompido: hash MD5 dobrado não confere")]
+    #[error("corrupt trailer: folded MD5 hash mismatch")]
     TrailerMismatch,
-    #[error("falha na operação OpenSSL: {0}")]
+    #[error("OpenSSL operation failure: {0}")]
     OpenSslError(String),
 }
 
@@ -52,7 +52,7 @@ pub fn famatech_checksum_64(data: &[u8]) -> u64 {
 
 pub fn famatech_fold_md5(sum_64: u64) -> [u8; 8] {
     let sum_bytes = sum_64.to_le_bytes();
-    let digest = hash(MessageDigest::md5(), &sum_bytes).expect("cálculo de MD5 falhou");
+    let digest = hash(MessageDigest::md5(), &sum_bytes).expect("MD5 calculation failed");
 
     let mut folded = [0u8; 8];
     for i in 0..8 {
@@ -334,13 +334,13 @@ mod tests {
     fn test_padding_bounds_and_alignment() {
         for len in 1..=128 {
             let data = vec![0x42; len];
-            let padded = famatech_pad_and_sign(&data).expect("padding deve ter sucesso");
+            let padded = famatech_pad_and_sign(&data).expect("padding must succeed");
             assert_eq!(padded.len() % 16, 0);
             let pad_len = padded[padded.len() - 1] as usize;
             assert!((9..=24).contains(&pad_len));
             assert_eq!(padded.len() - pad_len, len);
 
-            let unpadded = famatech_verify_and_unpad(&padded).expect("unpad deve ter sucesso");
+            let unpadded = famatech_verify_and_unpad(&padded).expect("unpad must succeed");
             assert_eq!(unpadded, data);
         }
     }
@@ -385,13 +385,13 @@ mod tests {
         let data = b"Test pad len";
         let mut padded = famatech_pad_and_sign(data).unwrap();
         let total_len = padded.len();
-        padded[total_len - 1] = 5; // < 9 é inválido
+        padded[total_len - 1] = 5; // < 9 is invalid
         assert_eq!(
             famatech_verify_and_unpad(&padded),
             Err(CryptoError::InvalidPaddingLength { pad_len: 5 })
         );
 
-        padded[total_len - 1] = 30; // > 24 é inválido
+        padded[total_len - 1] = 30; // > 24 is invalid
         assert_eq!(
             famatech_verify_and_unpad(&padded),
             Err(CryptoError::InvalidPaddingLength { pad_len: 30 })
@@ -411,7 +411,7 @@ mod tests {
             assert_eq!(ciphertext.len() % 16, 0);
 
             let decrypted = dec.decrypt(&ciphertext).expect("decifragem falhou");
-            assert_eq!(decrypted, payload, "falha para tamanho {}", size);
+            assert_eq!(decrypted, payload, "failure for size {}", size);
         }
     }
 
@@ -422,21 +422,21 @@ mod tests {
         let mut dec = FamatechCipherState::new(key);
 
         for i in 0..10 {
-            let msg = format!("Mensagem sequencial número {}", i).into_bytes();
+            let msg = format!("Sequential message number {}", i).into_bytes();
             let ct = enc.encrypt(&msg).unwrap();
             let pt = dec.decrypt(&ct).unwrap();
             assert_eq!(pt, msg);
         }
 
-        let msg_a = b"Primeiro pacote".to_vec();
-        let msg_b = b"Segundo pacote".to_vec();
+        let msg_a = b"First packet".to_vec();
+        let msg_b = b"Second packet".to_vec();
         let _ = enc.encrypt(&msg_a).unwrap();
         let ct_b = enc.encrypt(&msg_b).unwrap();
 
         let err = dec.decrypt(&ct_b);
         assert!(
             err.is_err(),
-            "decifrar fora da ordem CBC deve falhar no trailer/padding"
+            "decrypting out of CBC order must fail at the trailer/padding"
         );
     }
 
