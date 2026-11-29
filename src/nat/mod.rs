@@ -54,7 +54,7 @@ impl NatDetector {
 
     pub async fn detect(&self) -> crate::Result<NatDetectionResult> {
         let server = self.default_stun_server.ok_or_else(|| {
-            anyhow::anyhow!("Servidor STUN não configurado para detecção automática")
+            anyhow::anyhow!("STUN server not configured for automatic detection")
         })?;
 
         self.detect_with_server(server).await
@@ -64,7 +64,7 @@ impl NatDetector {
         &self,
         stun_server: SocketAddr,
     ) -> crate::Result<NatDetectionResult> {
-        let local_port = 0; // Bind efêmero
+        let local_port = 0; // Ephemeral bind
         let mapped =
             StunClient::query_binding(stun_server, local_port, Duration::from_secs(3)).await?;
         let pub_addr = SocketAddr::V4(std::net::SocketAddrV4::new(mapped.ip, mapped.port));

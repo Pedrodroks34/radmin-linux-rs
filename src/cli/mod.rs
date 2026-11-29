@@ -40,6 +40,20 @@ pub enum Commands {
         )]
         server: Option<String>,
 
+        #[arg(
+            short,
+            long,
+            help = "Username for authentication"
+        )]
+        username: Option<String>,
+
+        #[arg(
+            short,
+            long,
+            help = "Password for authentication"
+        )]
+        password: Option<String>,
+
         #[arg(long, help = "Run with virtual device in Mock mode")]
         mock: bool,
     },
@@ -168,7 +182,7 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
             Ok(())
         }
 
-        Commands::Connect { server, mock } => {
+        Commands::Connect { server, username, password, mock } => {
             let socket_path = resolve_socket_path();
             if let Ok(mut client) = IpcClient::connect(&socket_path).await {
                 println!("Connecting via running daemon...");
@@ -189,6 +203,15 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
             }
 
             let server_addr = server.unwrap_or_else(|| "45.162.230.182:17301".to_string());
+            let username = username.unwrap_or_else(|| {
+                eprintln!("✗ Error: Username is required. Use --username.");
+                std::process::exit(1);
+            });
+            let password = password.unwrap_or_else(|| {
+                eprintln!("✗ Error: Password is required. Use --password.");
+                std::process::exit(1);
+            });
+
             println!(
                 "Connecting to Radmin VPN server at {} (standalone mode)...",
                 server_addr
@@ -198,7 +221,7 @@ pub async fn run(cli: Cli) -> crate::Result<()> {
             println!("Status: Connecting...");
 
             tokio::select! {
-                res = session.connect(&server_addr) => {
+                res = session.connect(&server_addr, username, password) => {
                     match res {
                         Ok(()) => {
                             println!("✓ Session established successfully!");

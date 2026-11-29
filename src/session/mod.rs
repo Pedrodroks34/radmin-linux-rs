@@ -13,9 +13,10 @@ pub use control_handshake::{
     decode_identity, decode_items, encode_identity, encode_identity_le, encode_item, find_item,
     get_srp_prime_n, srp_k, ControlClientNegotiator, ControlClientState, ControlHandshakeError,
     ControlItem, ControlStepOutput, CONTROL_SESSION_KEY_SIZE, RADMIN_SRP1536_MODULUS_LEN,
-    RADMIN_SRP1536_PRIME_HEX, RADMIN_SRP_DIGEST_LEN, RADMIN_SRP_GENERATOR, RADMIN_SRP_KDF_KEY_LEN,
-    SHELPER_PROTOCOL_VERSION, TAG_GENERATOR, TAG_IDENTITY, TAG_MODULUS, TAG_PROOF,
-    TAG_PUBLIC_EPHEMERAL, TAG_SALT, TAG_STEP,
+    RADMIN_SRP1536_PRIME_HEX, RADMIN_SRP_DIGEST_LEN, RADMIN_SRP_GENERATOR,
+    RADMIN_SRP_KDF_KEY_LEN, SHELPER_PROTOCOL_VERSION, TAG_GENERATOR, TAG_IDENTITY, TAG_MODULUS,
+    TAG_PROOF, TAG_PUBLIC_EPHEMERAL, TAG_SALT, TAG_STEP,
+    ControlClientState::Established as ControlEstablished,
 };
 pub use handshake::{
     HandshakeError, HandshakeNegotiator, HandshakeStage, HandshakeStepOutput, RSessionServer,
@@ -32,7 +33,7 @@ use openssl::pkey::Public;
 use openssl::rsa::Rsa;
 use std::time::{Duration, Instant, SystemTime};
 use thiserror::Error;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 pub const RADMIN_DEFAULT_PORT: u16 = 17301;
 pub const RADMIN_RELAY_PORT: u16 = 17351;
@@ -251,9 +252,10 @@ impl SessionManager {
         Ok(())
     }
 
-    pub async fn connect(&mut self, addr: &str) -> Result<()> {
+    pub async fn connect(&mut self, addr: &str, username: String, password: String) -> Result<()> {
         self.connect_tcp(addr).await?;
-        self.perform_handshake().await
+        self.perform_handshake().await?;
+        self.perform_control_handshake(username, password).await
     }
 
     pub async fn perform_handshake(&mut self) -> Result<()> {
@@ -315,7 +317,7 @@ impl SessionManager {
             let channel = match self.channel.as_mut() {
                 Some(ch) => ch,
                 None => {
-                    return Err(self.fail_session("Canal TCP ausente no handshake").await);
+                    return Err(self.fail_session("TCP channel missing during handshake").await);
                 }
             };
 
@@ -336,7 +338,7 @@ impl SessionManager {
                 Some(ch) => ch,
                 None => {
                     return Err(self
-                        .fail_session("Canal TCP ausente na troca de chaves")
+                        .fail_session("TCP channel missing during key exchange")
                         .await);
                 }
             };
@@ -421,6 +423,105 @@ impl SessionManager {
             "RSession established and AES-256-CBC channel activated (token: 0x{:08x})",
             server_token
         );
+        Ok(())
+    }
+
+    /// Perform the control channel handshake (SRP-6a) after RSession handshake.
+    /// Uses the existing encrypted channel to authenticate with the relay server.
+    pub async fn perform_control_handshake(
+        &mut self,
+        username: String,
+        password: String,
+    ) -> Result<()> {
+        if self.session.state == SessionState::Closed {
+            return Err(SessionError::SessionClosed.into());
+        }
+
+        if self.session.state != SessionState::SessionActive {
+            return Err(SessionError::SessionNotActive {
+                state: self.session.state.clone(),
+            }
+            .into());
+        }
+
+        if !self.is_encrypted() {
+            return Err(SessionError::EncryptionNotInstalled.into());
+        }
+
+        let channel = self
+            .channel
+            .as_mut()
+            .ok_or_else(|| anyhow::anyhow!("TCP channel missing during control handshake"))?;
+
+        // Create control client negotiator with username/password
+        let mut negotiator = ControlClientNegotiator::new(username, password);
+
+        // Step 1: Version exchange
+        self.session.state = SessionState::Handshaking; // Reuse Handshaking state for control handshake
+        let version_pkt = ControlClientNegotiator::create_version_packet();
+        debug!("Sending protocol version packet ({})...", SHELPER_PROTOCOL_VERSION);
+
+        channel
+            .send_secure(&version_pkt)
+            .await
+            .map_err(|e| anyhow::anyhow!("Version send failed: {}", e))?;
+
+        let version_frame = tokio::time::timeout(self.handshake_timeout, channel.receive_secure())
+            .await
+            .map_err(|_| anyhow::anyhow!("Timeout waiting for version response"))?
+            .map_err(|e| anyhow::anyhow!("Version receive failed: {}", e))?;
+
+        negotiator.process_version_response(&version_frame)?;
+
+        // Step 2: SRP-6a handshake (Steps 1-6)
+        // Step 1 -> Send identity (username)
+        let step1_out = negotiator.step(None)?;
+        if let Some(buf) = step1_out.buffer_to_send {
+            channel.send_secure(&buf).await?;
+        }
+
+        // Step 2 -> Receive server params (salt, N, g)
+        let step2_frame = tokio::time::timeout(self.handshake_timeout, channel.receive_secure())
+            .await
+            .map_err(|_| anyhow::anyhow!("Timeout waiting for server parameters"))?
+            .map_err(|e| anyhow::anyhow!("Step 2 receive failed: {}", e))?;
+
+        let step3_out = negotiator.step(Some(&step2_frame))?;
+        if let Some(buf) = step3_out.buffer_to_send {
+            channel.send_secure(&buf).await?;
+        }
+
+        // Step 3 -> Receive server ephemeral (B)
+        let step4_frame = tokio::time::timeout(self.handshake_timeout, channel.receive_secure())
+            .await
+            .map_err(|_| anyhow::anyhow!("Timeout waiting for server ephemeral"))?
+            .map_err(|e| anyhow::anyhow!("Step 4 receive failed: {}", e))?;
+
+        let step5_out = negotiator.step(Some(&step4_frame))?;
+        if let Some(buf) = step5_out.buffer_to_send {
+            channel.send_secure(&buf).await?;
+        }
+
+        // Step 4 -> Receive server proof (M2)
+        let step6_frame = tokio::time::timeout(self.handshake_timeout, channel.receive_secure())
+            .await
+            .map_err(|_| anyhow::anyhow!("Timeout waiting for server proof"))?
+            .map_err(|e| anyhow::anyhow!("Step 6 receive failed: {}", e))?;
+
+        let step6_out = negotiator.step(Some(&step6_frame))?;
+
+        if !step6_out.is_complete || !negotiator.is_established() {
+            return Err(anyhow::anyhow!("Control handshake incomplete after Step 6"));
+        }
+
+        // Install the control session cipher
+        let cipher_state = negotiator.create_cipher_state()?;
+        channel.enable_cipher(cipher_state);
+
+        self.session.state = SessionState::SessionActive;
+        self.session.stats.last_activity = Some(Instant::now());
+
+        info!("Control handshake (SRP-6a) established successfully!");
         Ok(())
     }
 

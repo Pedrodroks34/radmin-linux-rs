@@ -379,7 +379,7 @@ impl PathSelector {
         }
 
         warn!(
-            "Caminhos diretos P2P falharam. Acionando fallback para TcpRelay em {}",
+            "Direct P2P paths failed. Falling back to TcpRelay at {}",
             relay_server.address
         );
         let mut relay = RelayClient::new(relay_server);

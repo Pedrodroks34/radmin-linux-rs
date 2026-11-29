@@ -195,7 +195,7 @@ impl ControlConnection {
         let step2_frame = tokio::time::timeout(self.timeout, channel.receive())
             .await
             .map_err(|_| ControlSessionError::Timeout)?
-            .map_err(|e| ControlSessionError::Io(format!("Recebimento do Step 2 falhou: {e}")))?;
+            .map_err(|e| ControlSessionError::Io(format!("Step 2 receive failed: {e}")))?;
         self.stats.rx_bytes += step2_frame.payload.len() as u64;
         self.stats.rx_packets += 1;
 
@@ -214,7 +214,7 @@ impl ControlConnection {
         let step4_frame = tokio::time::timeout(self.timeout, channel.receive())
             .await
             .map_err(|_| ControlSessionError::Timeout)?
-            .map_err(|e| ControlSessionError::Io(format!("Recebimento do Step 4 falhou: {e}")))?;
+            .map_err(|e| ControlSessionError::Io(format!("Step 4 receive failed: {e}")))?;
         self.stats.rx_bytes += step4_frame.payload.len() as u64;
         self.stats.rx_packets += 1;
 
@@ -233,7 +233,7 @@ impl ControlConnection {
         let step6_frame = tokio::time::timeout(self.timeout, channel.receive())
             .await
             .map_err(|_| ControlSessionError::Timeout)?
-            .map_err(|e| ControlSessionError::Io(format!("Recebimento do Step 6 falhou: {e}")))?;
+            .map_err(|e| ControlSessionError::Io(format!("Step 6 receive failed: {e}")))?;
         self.stats.rx_bytes += step6_frame.payload.len() as u64;
         self.stats.rx_packets += 1;
 
@@ -289,7 +289,7 @@ impl ControlConnection {
             .await
             .map_err(|_| ControlSessionError::Timeout)?
             .map_err(|e| {
-                ControlSessionError::Io(format!("Recebimento de mensagem cifrada falhou: {e}"))
+                ControlSessionError::Io(format!("Encrypted message receive failed: {e}"))
             })?;
 
         self.stats.rx_bytes += plaintext.len() as u64;

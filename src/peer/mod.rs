@@ -29,7 +29,7 @@ impl PeerManager {
 
     pub async fn refresh_from_server(&mut self) -> Result<()> {
         Err(anyhow::anyhow!(
-            "Atualização de peers não implementada (ROLClient_GetNodes)"
+            "Peer refresh not implemented (ROLClient_GetNodes)"
         ))
     }
 
